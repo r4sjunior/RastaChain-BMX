@@ -4,6 +4,8 @@ import { Rider } from './rider.js';
 import { makeFrame } from './track.js';
 import { clamp, lerp, damp, smooth } from './util.js';
 
+// Servidor das salas usado quando o jogo está em hospedagem só de arquivos (Vercel). Se o endereço no Render mudar, troque aqui.
+const SERVIDOR = 'https://rastachain-bmx.onrender.com';
 const V = THREE.Vector3, ATRASO = 130, HZ = 20;
 export const CORES = ['#ffc61a', '#3ddc7a', '#ff5a4d', '#4fb4ff', '#ff7ae0'];
 const F = makeFrame(), _a = new V(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -38,22 +40,33 @@ class Parceiro {
   larga() { this.grupo.removeFromParent(); this.placa.material.map.dispose(); this.placa.material.dispose(); this.r.descarta(); }
 }
 
+// acha onde estão as salas: no próprio endereço (JOGAR.bat, rede local) ou no SERVIDOR, que pode estar dormindo
+let achado = null, busca = null;
+const responde = async (u, ms) => { try { const r = await fetch(u + '/saude', { cache: 'no-store', signal: AbortSignal.timeout(ms) }); return r.ok && (await r.json()).salas === true; } catch { return false; } };
+export function acorda() {
+  if (achado) return Promise.resolve(achado); return (busca ??= (async () => {
+    if (await responde(location.origin, 5000)) return (achado = location.origin);
+    for (const fim = Date.now() + 100000; Date.now() < fim; await new Promise((r) => setTimeout(r, 2500))) if (await responde(SERVIDOR, 20000)) return (achado = SERVIDOR); return null;
+  })().finally(() => { busca = null; }));
+}
+
 export class Online {
   // h: carregar(uf) → promessa · largar(vaga) · mudou(sala) · caiu(msg) · acabou() · primeiro(nome, resta)
-  constructor(h) { this.h = h; this.ws = null; this.sala = null; this.id = 0; this.gente = new Map(); this.tEnvio = 0; this.correndo = false; }
+  constructor(h) { this.h = h; this.ws = null; this.sala = null; this.id = 0; this.gente = new Map(); this.tEnvio = 0; this.correndo = false; this.vez = 0; }
   get on() { return !!this.sala; }
   get eu() { return this.sala?.jog.find((j) => j.id === this.id); }
   get dono() { return this.sala?.dono === this.id; }
-  entrar(dados) {
-    if (this.ws) return; let erro = ''; const ws = (this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/sala`));
-    const lim = setTimeout(() => { erro = 'O servidor online não respondeu.'; ws.close(); }, 8000);
+  async entrar(dados) {
+    if (this.ws || this.ligando) return; this.ligando = true; const vez = ++this.vez, base = await acorda(); if (vez !== this.vez) return; this.ligando = false; // saiu da tela enquanto esperava
+    if (!base) return this.h.caiu('O servidor online não respondeu. Tente de novo daqui a pouco.');
+    let erro = ''; const ws = (this.ws = new WebSocket(base.replace(/^http/, 'ws') + '/sala')), lim = setTimeout(() => { erro = 'O servidor online não respondeu.'; ws.close(); }, 20000);
     ws.onopen = () => { clearTimeout(lim); this.manda({ t: 'entrar', ...dados }); };
     ws.onmessage = (e) => { if (ws !== this.ws) return; const m = JSON.parse(e.data); if (m.t === 'erro') { erro = m.msg; ws.close(); } else this.chegou(m); };
-    ws.onclose = () => { clearTimeout(lim); if (ws !== this.ws) return; const tinha = this.on; this.limpa(); this.h.caiu(erro || (tinha ? 'A conexão com a sala caiu.' : 'Servidor online não encontrado. Abra o jogo pelo JOGAR.bat.')); };
+    ws.onclose = () => { clearTimeout(lim); if (ws !== this.ws) return; const tinha = this.on; if (!erro) achado = null; this.limpa(); this.h.caiu(erro || (tinha ? 'A conexão com a sala caiu.' : 'Não deu para conectar. Tente de novo.')); };
   }
   manda(o) { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(o)); }
   limpa() { const w = this.ws; this.ws = null; this.sala = null; this.id = 0; this.correndo = false; for (const g of this.gente.values()) g.larga(); this.gente.clear(); if (w && w.readyState < 2) w.close(); }
-  sair() { if (this.ws) { this.manda({ t: 'sair' }); this.limpa(); } }
+  sair() { this.vez++; this.ligando = false; if (this.ws) { this.manda({ t: 'sair' }); this.limpa(); } }
   async chegou(m) {
     if (m.t === 'eu') this.id = m.id;
     else if (m.t === 'sala') { this.sala = m; this.atualiza(); this.h.mudou(m); }

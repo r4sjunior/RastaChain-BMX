@@ -27,7 +27,7 @@ Estrelas: 1 por terminar, 1 por pegar as 3 comidas, 1 por não cair. Todos os es
 Menu → **ONLINE** → CRIAR SALA → COPIAR CONVITE. Quem recebe abre o link (ou digita o código de 4 letras) e entra.
 Quem lidera a sala escolhe a pista e larga. Vence quem terminar as 3 voltas primeiro; depois da primeira chegada, os outros têm 60 segundos.
 - **Mesma rede (Wi-Fi):** basta o `JOGAR.bat` aberto em um computador. Se o Windows perguntar, permita o Node.js em redes privadas.
-- **Pela internet:** o jogo precisa estar em um servidor com Node.js que aceite WebSocket. Comando: `npm start` (usa a porta da variável `PORT`). Hospedagem só de arquivos estáticos não serve.
+- **Pela internet:** o jogo fica no Vercel (https://rastachainbmx.vercel.app) e as salas no Render, criadas pelo `render.yaml` (Render → New → Blueprint → este repositório). O endereço do Render fica em `SERVIDOR`, no começo de `js/online.js`. Use uma instância só: as salas ficam na memória. No plano grátis o servidor dorme após 15 minutos parado e leva cerca de 1 minuto para acordar.
 - `tools/salas.mjs` — salas, largada e chegada (o tempo oficial é o do servidor) · `js/online.js` — conexão e os outros rastas na pista
 
 ## Onde mexer

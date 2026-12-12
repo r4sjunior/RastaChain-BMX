@@ -22,7 +22,7 @@ import { ESTADOS, FASES, BRASILIA, REGIOES, porUF } from './estados.js';
 import { MAPA, VIEW } from './mapa.js';
 import { MUSICAS } from './musicas.js';
 import { comida, descartar } from './fase.js';
-import { Online, CORES } from './online.js';
+import { Online, CORES, acorda } from './online.js';
 
 const $ = (id) => document.getElementById(id), V = THREE.Vector3, qs = new URLSearchParams(location.search);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('rastax3.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('rastax3.' + k, JSON.stringify(v)); } catch { /* sem storage */ } } };
@@ -294,9 +294,9 @@ const net = new Online({
 });
 const faisca = (f) => { _a.copy(f.pos).addScaledVector(f.fwd, -0.75).addScaledVector(f.up, 0.4); dust().add(_a, jit(1).addScaledVector(f.fwd, -2), { life: 0.3, size: 0.14, grow: 0.5, a: 0.9, color: [0x1d9a4f, 0xffc61a, 0xe0262b][Math.floor(R0() * 3)] }); };
 const nomeSalvo = () => store.get('nome', '') || CHARACTERS.find((c) => c.id === charId).nome.slice(0, 12);
-function abrirOnline() { state = 'sala'; $('oMsg').textContent = ''; $('oNome').value ||= nomeSalvo(); show('online'); pintaSala(); }
+function abrirOnline() { state = 'sala'; $('oMsg').textContent = ''; $('oNome').value ||= nomeSalvo(); show('online'); pintaSala(); acorda(); }
 function voltarSala() { state = 'sala'; resetWorld(); audio.setMusic('menu'); $('oMsg').textContent = ''; show('online'); const e = porUF(net.sala?.uf); if (e) escolher(e); pintaSala(); }
-function entrarSala(sala) { const nome = $('oNome').value.trim() || nomeSalvo(); store.set('nome', nome); $('oMsg').textContent = 'Conectando…'; net.entrar({ nome, rasta: charId, uf: alvo.uf, ...(sala && { sala }) }); }
+function entrarSala(sala) { const nome = $('oNome').value.trim() || nomeSalvo(); store.set('nome', nome); $('oMsg').textContent = 'Conectando…'; setTimeout(() => { if (net.ligando) $('oMsg').textContent = 'Acordando o servidor… a primeira vez pode levar 1 minuto.'; }, 3000); net.entrar({ nome, rasta: charId, uf: alvo.uf, ...(sala && { sala }) }); }
 const trocaPista = (d) => { if (net.dono && net.sala.fase === 'sala') net.manda({ t: 'uf', uf: FASES[mod(FASES.findIndex((e) => e.uf === net.sala.uf) + d, FASES.length)].uf }); };
 function montarOnline() {
   $('bOnline').onclick = abrirOnline; $('oCriar').onclick = () => entrarSala(); $('oForm').onsubmit = (e) => { e.preventDefault(); const c = $('oCod').value.trim().toUpperCase(); if (c.length === 4) entrarSala(c); else $('oMsg').textContent = 'O código tem 4 letras.'; };

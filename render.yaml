@@ -1,0 +1,19 @@
+# Servidor das salas online. O jogo em si fica no Vercel (variável SITE).
+services:
+  - type: web
+    name: rastachain-bmx
+    runtime: node
+    plan: free
+    region: virginia
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /saude
+    # só mudança no servidor gera novo deploy: cada deploy derruba as salas abertas
+    buildFilter:
+      paths:
+        - tools/**
+        - package.json
+        - render.yaml
+    envVars:
+      - key: SITE
+        value: https://rastachainbmx.vercel.app

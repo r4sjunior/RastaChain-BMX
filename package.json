@@ -1,1 +1,1 @@
-{ "name": "rastachain-bmx", "private": true, "type": "module", "scripts": { "start": "node tools/serve.mjs" }, "engines": { "node": ">=18" } }
+{ "name": "rastachain-bmx", "private": true, "type": "module", "scripts": { "start": "node tools/serve.mjs" }, "engines": { "node": "24.x" } }
