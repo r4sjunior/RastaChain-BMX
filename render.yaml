@@ -17,3 +17,5 @@ services:
     envVars:
       - key: SITE
         value: https://rastachainbmx.vercel.app
+      - key: NODE_VERSION
+        value: "24.14.0"
