@@ -1,5 +1,6 @@
 // Partículas macias (poeira, fumaça, faíscas) e passada final de imagem (borrão de velocidade, vinheta, cor).
 import * as THREE from 'three';
+import { CEL } from './util.js';
 
 export class Dust {
   constructor(scene, n = 420) {
@@ -8,9 +9,9 @@ export class Dust {
     this.pos = A('position', 3); this.col = A('color', 3); this.dat = A('dat', 3); // tamanho, alfa, semente
     this.m = new THREE.Points(g, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, uniforms: { h: { value: 900 } },
-      vertexShader: 'attribute vec3 dat; attribute vec3 color; varying vec3 c; varying vec2 d; uniform float h; void main(){ c=color; d=dat.yz; vec4 p=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*p; gl_PointSize=min(420., dat.x*h*projectionMatrix[1][1]*.5/max(.1,-p.z)); if(dat.y<=0.001) gl_Position=vec4(2.,2.,2.,1.); d.x*=smoothstep(.4,2.2,-p.z); }',
+      vertexShader: `attribute vec3 dat; attribute vec3 color; varying vec3 c; varying vec2 d; uniform float h; void main(){ c=color; d=dat.yz; vec4 p=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*p; gl_PointSize=min(${CEL ? '200.' : '420.'}, dat.x*h*projectionMatrix[1][1]*.5/max(.1,-p.z)); if(dat.y<=0.001) gl_Position=vec4(2.,2.,2.,1.); d.x*=smoothstep(.4,2.2,-p.z); }`,
       fragmentShader: `varying vec3 c; varying vec2 d; float h(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y);} float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-        void main(){ vec2 q=gl_PointCoord-.5; float r=length(q)*2.; float a=smoothstep(1.,.1,r); a*=.35+.9*n(gl_PointCoord*4.+d.y*40.)*(.6+.6*n(gl_PointCoord*9.+d.y*13.)); gl_FragColor=vec4(c,a*d.x); if(gl_FragColor.a<.004) discard; }`,
+        void main(){ vec2 q=gl_PointCoord-.5; float r=length(q)*2.; float a=smoothstep(1.,.1,r); a*=.35+.9*n(gl_PointCoord*4.+d.y*40.)${CEL ? '*.9' : '*(.6+.6*n(gl_PointCoord*9.+d.y*13.))'}; gl_FragColor=vec4(c,a*d.x); if(gl_FragColor.a<.004) discard; }`,
     })); this.m.frustumCulled = false; this.m.renderOrder = 5; scene.add(this.m);
   }
   add(pos, vel, { life = 0.8, size = 0.4, grow = 1.5, a = 0.5, color = 0xd9a06a, drag = 1.5 } = {}) {

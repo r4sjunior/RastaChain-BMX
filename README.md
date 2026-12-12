@@ -30,6 +30,9 @@ Quem lidera a sala escolhe a pista e larga. Vence quem terminar as 3 voltas prim
 - **Pela internet:** o jogo fica no Vercel (https://rastachainbmx.vercel.app) e as salas no Render, criadas pelo `render.yaml` (Render → New → Blueprint → este repositório). O endereço do Render fica em `SERVIDOR`, no começo de `js/online.js`. Use uma instância só: as salas ficam na memória. No plano grátis o servidor dorme após 15 minutos parado e leva cerca de 1 minuto para acordar.
 - `tools/salas.mjs` — salas, largada e chegada (o tempo oficial é o do servidor) · `js/online.js` — conexão e os outros rastas na pista
 
+## Celular
+No celular o jogo usa um caminho de desenho próprio (`js/leve.js`): materiais simples, peças fundidas, só desenha o que está à vista e o céu em baixa resolução. A resolução se ajusta sozinha; em aparelho fraco trava em 30 quadros por segundo. Para ver esse modo no computador, abra com `?cel=1`.
+
 ## Onde mexer
 - `js/estados.js` — os 27 estados: cores, piso, curvas, pontos, comida, gruta
 - `js/monumentos1.js` (N/NE), `js/monumentos2.js` (CO/SE/S) — modelos dos pontos · `js/flora.js` — árvores · `js/fase.js` — montagem da fase

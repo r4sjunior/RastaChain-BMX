@@ -17,7 +17,8 @@ import { GameAudio } from './audio.js';
 import { CHARACTERS } from './characters.js';
 import { log } from './props.js';
 import { U } from './materials.js';
-import { clamp, lerp, damp, smooth, mod, rng } from './util.js';
+import { clamp, lerp, damp, smooth, mod, rng, CEL } from './util.js';
+import { Corte, CeuLeve } from './leve.js';
 import { ESTADOS, FASES, BRASILIA, REGIOES, porUF } from './estados.js';
 import { MAPA, VIEW } from './mapa.js';
 import { MUSICAS } from './musicas.js';
@@ -30,19 +31,22 @@ const wait = () => new Promise((r) => setTimeout(r, 0));
 const bar = (p, t) => { $('loadbar').style.width = `${Math.round(p * 100)}%`; if (t) $('loadtxt').textContent = t; };
 
 // ---------- renderizador ----------
-const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance' });
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.05;
+const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: CEL, powerPreference: 'high-performance' }); if (CEL) renderer.debug.checkShaderErrors = false;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = CEL ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.05;
 const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 400);
 const input = new Input();
 // pr = resolução · ms = MSAA (sem ele entra o FXAA da passada final) · sh/every = tamanho da sombra e a cada quantos quadros ela é refeita
-const QUAL = [{ n: 'LEVE', pr: 0.85, ms: 0, sh: 1024, every: 3, bloom: false }, { n: 'MÉDIA', pr: 1, ms: 0, sh: 1024, every: 2, bloom: true }, { n: 'ALTA', pr: 1.5, ms: 4, sh: 2048, every: 1, bloom: true }];
+// celular: desenha direto na tela (sem as passadas finais), por isso aguenta resolução maior
+const QUAL = CEL ? [{ n: 'LEVE', pr: 1, sh: 512, every: 3 }, { n: 'MÉDIA', pr: 1.5, sh: 1024, every: 2 }, { n: 'ALTA', pr: 2, sh: 1024, every: 1 }] : [{ n: 'LEVE', pr: 0.85, ms: 0, sh: 1024, every: 3, bloom: false }, { n: 'MÉDIA', pr: 1, ms: 0, sh: 1024, every: 2, bloom: true }, { n: 'ALTA', pr: 1.5, ms: 4, sh: 2048, every: 1, bloom: true }];
 const gpu = (() => { const g = renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return x ? String(g.getParameter(x.UNMASKED_RENDERER_WEBGL)) : ''; })();
 const weak = /intel|uhd|iris|swiftshader|basic render|mali|adreno|vega \d/i.test(gpu); // vídeo integrado começa na MÉDIA
-let qual = clamp(store.get('qual', input.isTouch ? 0 : weak ? 1 : 2), 0, 2), dynScale = 1, shFrame = 0;
+const QK = CEL ? 'qualCel' : 'qual'; let qual = clamp(store.get(QK, CEL ? 1 : weak ? 1 : 2), 0, 2), dynScale = 1, shFrame = 0;
 renderer.shadowMap.autoUpdate = false;
-function applyShadows() { const q = QUAL[qual]; for (const w of [planet, cave]) { if (!w) continue; w.sun.shadow.mapSize.set(q.sh, q.sh); w.sun.shadow.map?.dispose(); w.sun.shadow.map = null; } if (planet) planet.land.castShadow = qual === 2; renderer.shadowMap.needsUpdate = true; }
-let composer, renderPass, bloom, final, planet, cave;
+function applyShadows() { const q = QUAL[qual]; for (const w of [planet, cave]) { if (!w) continue; w.sun.shadow.mapSize.set(q.sh, q.sh); w.sun.shadow.map?.dispose(); w.sun.shadow.map = null; } if (planet) planet.land.castShadow = !CEL && qual === 2; renderer.shadowMap.needsUpdate = true; }
+let composer, renderPass, bloom, final, planet, cave, ceu, trava = false, veuV = 0;
+const veu = document.createElement('div'); if (CEL) { veu.id = 'veu'; document.body.prepend(veu); }
 function buildComposer() {
+  if (CEL) { renderPass ??= { scene: null }; final ??= { uniforms: { dark: {}, blur: {}, warm: {}, t: {} } }; applyShadows(); return resize(); }
   composer?.dispose(); const q = QUAL[qual];
   composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: q.ms }));
   renderPass = new RenderPass(null, camera); composer.addPass(renderPass);
@@ -50,9 +54,15 @@ function buildComposer() {
   resize();
 }
 function resize() {
-  const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio, QUAL[qual].pr) * dynScale; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); composer.setPixelRatio(pr); composer.setSize(w, h); final.uniforms.px.value.set(1 / (w * pr), 1 / (h * pr)); camera.aspect = w / h; camera.updateProjectionMatrix();
+  const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio, QUAL[qual].pr) * dynScale; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (CEL) return ceu?.tamanho(w, h); composer.setPixelRatio(pr); composer.setSize(w, h); final.uniforms.px.value.set(1 / (w * pr), 1 / (h * pr));
 }
 addEventListener('resize', () => resize());
+
+// desenha um quadro
+function pinta(dt) {
+  if (!CEL) return composer.render(dt); const v = clamp(final.uniforms.dark.value || 0); if (v !== veuV) { veuV = v; veu.style.opacity = v; }
+  if (cur === 'planet' || cave.day(sim.s) > 0) ceu.passo(renderer); renderer.render(renderPass.scene, camera);
+}
 
 // ---------- mundo ----------
 const audio = new GameAudio();
@@ -81,10 +91,11 @@ async function montar(e, aviso = () => {}) {
   if (planet) { net.solta(); planet.scene.remove(rider.root, sky.mesh); cave.scene.remove(rider.root, sky.mesh); descartar(planet.scene); descartar(cave.scene); renderer.renderLists.dispose(); }
   estado = e; pt = new PlanetTrack({ ...e.curva, nivel: e.nivel }); ct = new CaveTrack(e.curva); sim = new Sim(pt, ct);
   aviso(0.1, `Moldando ${e.art === 'a' || e.art === 'à' ? 'a' : 'o'} ${e.nome}…`); await wait(); planet = new Planet(pt, e);
-  aviso(0.75, 'Cavando a caverna…'); await wait(); cave = new Cave(ct, e); sim.hazards = cave.hazards; if (!sky) sky = new Sky(planet.scene); applyShadows();
+  aviso(0.75, 'Cavando a caverna…'); await wait(); cave = new Cave(ct, e); sim.hazards = cave.hazards; if (!sky) { sky = new Sky(planet.scene); if (CEL) { ceu = new CeuLeve(sky); ceu.tamanho(innerWidth, innerHeight); } } applyShadows();
   planet.scene.environment = env; cave.scene.environment = env; planet.scene.environmentIntensity = 0.5; cave.scene.environmentIntensity = 0.06;
   for (const l of pt.logs) { const o = log(l.w * 2, 0.2); pt.place(l.s, l.x, pt.H(l.s, l.x) - 0.05, F); o.position.copy(F.pos); o.quaternion.setFromRotationMatrix(_m.makeBasis(F.right.clone().negate(), F.up, F.fwd)); planet.scene.add(o); }
   dustP = new Dust(planet.scene); dustC = new Dust(cave.scene); buildCoins();
+  if (CEL) { planet.corte = new Corte(planet.scene, true, [sky.mesh, planet.plane, planet.birds.m]); cave.corte = new Corte(cave.scene, false, [sky.mesh, cave.bats.m]); }
   foodObj = comida(e.prato || ['Coco gelado', 'cuia', [0x5a8a3c, 0xf4f0e4, 0xffffff]]); foodObj.scale.setScalar(1.15); planet.scene.add(foodObj); cur = null; snapPlane = true;
 }
 async function aquecer(aviso = () => {}) {
@@ -92,8 +103,8 @@ async function aquecer(aviso = () => {}) {
   // compila os shaders e desenha um quadro de cada mundo ainda na tela de carregamento (sem engasgo ao começar)
   for (const w of ['cave', 'planet']) {
     sim.mode = w; sim.s = w === 'cave' ? 60 : 14; sim.l = 0; sim.y = sim.H(sim.s, 0); setScene(w); snap = true; place(0.016); drawCoins(); cameraStep(0.016); sceneStep(0.016); dust().update(0.016, innerHeight);
-    renderer.setRenderTarget(composer.readBuffer); await renderer.compileAsync(w === 'cave' ? cave.scene : planet.scene, camera); renderer.setRenderTarget(null);
-    renderer.shadowMap.needsUpdate = true; composer.render(0.016); const g = renderer.getContext(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4)); aviso(w === 'cave' ? 0.97 : 1); await wait();
+    if (!CEL) renderer.setRenderTarget(composer.readBuffer); await renderer.compileAsync(w === 'cave' ? cave.scene : planet.scene, camera); renderer.setRenderTarget(null);
+    renderer.shadowMap.needsUpdate = true; pinta(0.016); const g = renderer.getContext(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4)); aviso(w === 'cave' ? 0.97 : 1); await wait();
   }
 }
 // troca de estado pelo menu: o texto muda na hora, o planeta vem em seguida
@@ -109,17 +120,19 @@ async function viajar() {
 }
 
 function buildCoins() {
-  const rim = new THREE.TorusGeometry(0.3, 0.045, 8, 26), disc = new THREE.CylinderGeometry(0.29, 0.29, 0.05, 26).rotateX(Math.PI / 2);
+  const rim = new THREE.TorusGeometry(0.3, 0.045, CEL ? 4 : 8, CEL ? 14 : 26), disc = new THREE.CylinderGeometry(0.29, 0.29, 0.05, CEL ? 14 : 26).rotateX(Math.PI / 2);
   const mk = (g, c, e) => { const m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: c, metalness: 0.75, roughness: 0.25, emissive: c, emissiveIntensity: e }), sim.coins.length); m.frustumCulled = false; m.castShadow = false; return m; };
   coinMesh = [mk(rim, 0xffc61a, 0.55), mk(disc, 0x1d9a4f, 0.5)];
   for (const c of sim.coins) { const f = makeFrame(); if (c.w === 'planet') pt.place(c.s, c.l, pt.baseH(c.s) + c.h, f); else { ct.center(c.s, f); const r = ct.rad(c.s) - c.h, u = f.up.clone(); f.up.multiplyScalar(Math.cos(c.l)).addScaledVector(f.right, -Math.sin(c.l)); f.pos.addScaledVector(f.up, -r); f.right.crossVectors(f.fwd, f.up); void u; } c.f = f; }
 }
 function drawCoins() {
-  const N = sim.coins.length; for (let i = 0; i < N; i++) {
+  const N = sim.coins.length; let n = 0; for (let i = 0; i < N; i++) {
     const c = sim.coins[i], f = c.f; if (c.food && c.w === sim.mode) { foodObj.visible = !c.got; foodObj.position.copy(f.pos).addScaledVector(f.up, Math.sin(T * 2.4) * 0.12); foodObj.quaternion.setFromRotationMatrix(_m.makeBasis(_a.copy(f.right).negate(), f.up, f.fwd)).multiply(_q2.setFromAxisAngle(Yax, T * 1.3)); }
+    if (CEL && (c.got || c.food || c.w !== sim.mode || (c.w === 'planet' ? c.f.up.dot(up) < 0.1 : Math.abs(c.s - sim.s - 24) > 34))) continue;
     if (c.got || c.food || c.w !== sim.mode) { _m.makeScale(0, 0, 0); } else { _q.setFromRotationMatrix(_m.makeBasis(_a.copy(f.right).negate(), f.up, f.fwd)).multiply(_q2.setFromAxisAngle(Yax, T * 2.6 + c.s * 0.3)); _m.compose(_b.copy(f.pos).addScaledVector(f.up, Math.sin(T * 3 + c.s) * 0.07), _q, _one); }
-    for (const m of coinMesh) m.setMatrixAt(i, _m);
+    for (const m of coinMesh) m.setMatrixAt(n, _m); n++;
   }
+  for (const m of coinMesh) m.count = n;
   for (const m of coinMesh) m.instanceMatrix.needsUpdate = true;
 }
 const _q2 = new THREE.Quaternion(), Yax = new V(0, 1, 0), _one = new V(1, 1, 1);
@@ -161,9 +174,10 @@ function cameraStep(dt) {
     _b.copy(f.pos).addScaledVector(f.fwd, 3.2).addScaledVector(f.up, 1.05); ct.center(sim.s, G); _a.copy(G.up).lerp(f.up, 0.3).normalize(); if (_a.lengthSq() < 0.01) _a.copy(f.up);
     const q = snap ? 1 : 1 - Math.exp(-18 * dt); eye.lerp(eyeN, q); look.lerp(_b, q); camUp.lerp(_a, snap ? 1 : 1 - Math.exp(-5 * dt)).normalize(); fov = 66; up.copy(G.up); fw.copy(G.fwd); rt.copy(G.right);
   }
-  snap = false; shake = Math.max(0, shake - dt * 2.4); const z = shake * shake * (camK > 0.5 || sim.mode === 'cave' ? 0.16 : 0.5);
+  const corta = snap; snap = false; shake = Math.max(0, shake - dt * 2.4); const z = shake * shake * (camK > 0.5 || sim.mode === 'cave' ? 0.16 : 0.5);
   camera.position.copy(eye); camera.up.copy(camUp); camera.lookAt(look); camera.position.x += (Math.random() - 0.5) * z; camera.position.y += (Math.random() - 0.5) * z;
   fov += sim.turboOn ? 7 : 0; if (camera.aspect < 0.9) fov = Math.min(80, fov * 1.15); camera.fov = damp(camera.fov, fov, 5, dt); camera.updateProjectionMatrix();
+  if (CEL) (sim.mode === 'cave' ? cave : planet).corte.passo(camera, corta, 62 + 90 * (sim.mode === 'cave' ? cave.day(sim.s) : 0));
 }
 
 // ---------- efeitos por quadro ----------
@@ -237,7 +251,7 @@ function hud() { $('hLap').textContent = `${Math.min(sim.lap, LAPS)}/${LAPS}`; $
 function buildMenu() {
   const box = $('thumbs'); for (const c of CHARACTERS) { const b = document.createElement('button'), i = new Image(); i.src = `assets/retratos/${c.id}.webp`; i.alt = c.nome; b.title = c.nome; b.dataset.id = c.id; b.append(i); b.onclick = () => choose(c.id); box.append(b); }
   mark(); $('bPlay').onclick = start; $('bResume').onclick = pause; $('bRestart').onclick = start; $('bQuit').onclick = menu; $('bAgain').onclick = start; $('bNext').onclick = () => (net.on ? voltarSala() : proximo()); $('bKeys').onclick = () => $('menu').classList.toggle('ajuda'); $('bPrev').onclick = () => passo(-1); $('bNextUF').onclick = () => passo(1); buildMapa(); $('bMenu').onclick = menu; $('bPause').onclick = pause; montarOnline();
-  $('bQual').onclick = () => { qual = (qual + 1) % 3; store.set('qual', qual); dynScale = 1; const s = renderPass.scene; buildComposer(); renderPass.scene = s; ql(); }; const ql = () => { $('bQual').textContent = `🎨 ${QUAL[qual].n}`; }; ql();
+  $('bQual').onclick = () => { qual = (qual + 1) % 3; store.set(QK, qual); dynScale = 1; trava = false; const s = renderPass.scene; buildComposer(); renderPass.scene = s; ql(); }; const ql = () => { $('bQual').textContent = `🎨 ${QUAL[qual].n}`; }; ql();
   $('bMute').onclick = () => { muted = !muted; initSound(); applyMute(); }; $('bMute').textContent = muted ? '🔇 SOM' : '🔊 SOM';
   addEventListener('pointerdown', initSound, { once: true }); addEventListener('keydown', initSound, { once: true });
 }
@@ -267,7 +281,7 @@ let tPostal = 0;
 function postal(m) { $('poNome').textContent = m.nome; $('poLugar').textContent = m.lugar; $('postal').classList.add('on'); clearTimeout(tPostal); tPostal = setTimeout(() => $('postal').classList.remove('on'), 3400); }
 function resetWorld() { sim.reset(); vistos.clear(); $('postal').classList.remove('on'); endT = 0; dayIdx = 0; storm = 0; tone(20000); setScene('planet'); snap = true; camK = 0; }
 function menu() { net.sair(); corrida = null; state = 'menu'; if (audio.ctx?.state === 'suspended') audio.pause(false); resetWorld(); audio.setMusic('menu'); show('menu'); mark(); }
-function start() { if (busy) return; if (viagem || alvo !== estado) { depois = start; if (!viagem) { clearTimeout(tViagem); viajar(); } return; } initSound(); if (audio.ctx?.state === 'suspended') audio.pause(false); resetWorld(); audio.setMusic('f1', MUSICAS[estado.som].id); state = 'count'; countT = 3.2; lastN = 4; sky.set(DAYS[0]); $('pTit').textContent = net.on ? 'A CORRIDA CONTINUA' : 'PAUSA'; $('bRestart').hidden = net.on; $('bQuit').textContent = net.on ? 'SAIR DA SALA' : 'MENU'; show(null); }
+function start() { trava = false; prova = null; if (busy) return; if (viagem || alvo !== estado) { depois = start; if (!viagem) { clearTimeout(tViagem); viajar(); } return; } initSound(); if (audio.ctx?.state === 'suspended') audio.pause(false); resetWorld(); audio.setMusic('f1', MUSICAS[estado.som].id); state = 'count'; countT = 3.2; lastN = 4; sky.set(DAYS[0]); $('pTit').textContent = net.on ? 'A CORRIDA CONTINUA' : 'PAUSA'; $('bRestart').hidden = net.on; $('bQuit').textContent = net.on ? 'SAIR DA SALA' : 'MENU'; show(null); }
 function pause() {
   if (net.on) { if (state === 'race' || state === 'count') { const p = $('pause'); p.hidden = !p.hidden; document.body.classList.toggle('playing', p.hidden); } return; } // online a corrida não para
   if (state === 'race' || state === 'count') { was = state; state = 'pause'; audio.pause(true); show('pause'); } else if (state === 'pause') { state = was; audio.pause(false); show(null); } }
@@ -330,8 +344,16 @@ function posicoes(dt) {
 
 // ---------- laço ----------
 let last = 0, acc = 0, ft = 1 / 60, slowT = 0;
-function loop(now) { requestAnimationFrame(loop); if (viagem) { last = now; return; } const dt = clamp((now - last) / 1000, 0.001, net.correndo ? 0.12 : 0.05); const raw = (now - last) / 1000; last = now; adapt(raw, dt); frame(dt); }
-function adapt(raw, dt) { if (raw > 0.2) return; ft = lerp(ft, raw, 0.05); if (ft > 1 / 42) { slowT += dt; if (slowT > 2.5 && dynScale > 0.6) { dynScale = Math.max(0.6, dynScale - 0.12); slowT = 0; resize(); } } else slowT = 0; }
+function loop(now) { requestAnimationFrame(loop); if (CEL && now - last < (trava ? 30 : 10)) return; if (viagem) { last = now; return; } const dt = clamp((now - last) / 1000, 0.001, net.correndo ? 0.12 : 0.05); const raw = (now - last) / 1000; last = now; adapt(raw, dt); frame(dt); }
+// celular: ajusta a resolução nos dois sentidos; se nem no mínimo chega perto de 45, trava em 30 por segundo, que fica mais liso do que oscilar
+// baixar a resolução só ajuda quando o limite é a placa de vídeo: se não ajudou, volta a nitidez e trava
+let bomT = 0, espera = 6, prova = null;
+function adaptCel(raw, dt) {
+  if (raw > 0.2 || trava) return; ft = lerp(ft, Math.min(raw, 0.06), 0.06);
+  if (ft > 1 / 46) { bomT = 0; slowT += dt; if (slowT > 1.5) { const inutil = prova && ft > prova.ft * 0.93; if (inutil) { dynScale = prova.escala; prova = null; resize(); } const antes = ft; slowT = 0; ft = 1 / 60; if (inutil) trava = state === 'race'; else if (dynScale > 0.67) { prova = { ft: antes, escala: dynScale }; dynScale = Math.max(0.66, dynScale - 0.12); espera = Math.min(60, espera * 2); resize(); } else if (state === 'race') trava = true; } }
+  else { slowT = 0; if (ft < 1 / 56 && dynScale < 1) { bomT += dt; if (bomT > espera) { bomT = 0; prova = null; dynScale = Math.min(1, dynScale + 0.12); resize(); } } else bomT = 0; }
+}
+function adapt(raw, dt) { if (CEL) return adaptCel(raw, dt); if (raw > 0.2) return; ft = lerp(ft, raw, 0.05); if (ft > 1 / 42) { slowT += dt; if (slowT > 2.5 && dynScale > 0.6) { dynScale = Math.max(0.6, dynScale - 0.12); slowT = 0; resize(); } } else slowT = 0; }
 const STEP = 1 / 120;
 function frame(dt) {
   const raw = input.poll(sim.air && !sim.crash);
@@ -349,11 +371,11 @@ function frame(dt) {
     if (state === 'end' && sim.over && sim.s > pt.L * 0.3) { const l = sim.lap; sim.over = false; sim.lap = 1; void l; }
     place(dt); drawCoins(); cameraStep(dt); if (net.on) { if (state === 'race' || state === 'count') net.envia(dt, sim, inp.x); net.passo(dt, { pt, ct, modo: sim.mode, cena: cur === 'planet' ? planet.scene : cave.scene, camera, sombra: qual === 2, faisca }); } effects(dt); sceneStep(dt); dustP.update(dt, innerHeight * renderer.getPixelRatio() * 1); dustC.update(dt, innerHeight * renderer.getPixelRatio()); soundStep();
   }
-  if (state === 'race' || state === 'count') { hud(); posicoes(dt); }
+  if (state === 'race' || state === 'count') { if (!CEL || shFrame % 4 === 0) hud(); posicoes(dt); }
   if (++shFrame % QUAL[qual].every === 0) renderer.shadowMap.needsUpdate = true;
-  composer.render(dt);
+  pinta(dt);
 }
 // ganchos para teste
-window.RX = { get sim() { return sim; }, get pt() { return pt; }, get ct() { return ct; }, get estado() { return estado; }, get viagem() { return viagem; }, get renderer() { return renderer; }, escolher: (uf) => escolher(porUF(uf), true), FASES, frame, start, menu, net, get state() { return state; }, get cam() { return camera; }, get rider() { return rider; }, get planet() { return planet; }, get cave() { return cave; }, info: () => ({ ...renderer.info.render, ft, dynScale }), jump(mode, s, o = {}) { Object.assign(sim, { mode, s, l: 0, vl: 0, vh: 0, air: false, crash: 0, vs: 14, ...o }); sim.y = sim.H(sim.s, sim.l); setScene(mode); snap = true; storm = mode === 'planet' ? smooth(pt.L * 0.7, pt.L * 0.88, s) : 1; } };
+window.RX = { get sim() { return sim; }, get pt() { return pt; }, get ct() { return ct; }, get estado() { return estado; }, get viagem() { return viagem; }, get renderer() { return renderer; }, escolher: (uf) => escolher(porUF(uf), true), FASES, frame, start, menu, net, get state() { return state; }, get cam() { return camera; }, get rider() { return rider; }, get planet() { return planet; }, get cave() { return cave; }, info: () => ({ ...renderer.info.render, ft, dynScale, trava }), jump(mode, s, o = {}) { Object.assign(sim, { mode, s, l: 0, vl: 0, vh: 0, air: false, crash: 0, vs: 14, ...o }); sim.y = sim.H(sim.s, sim.l); setScene(mode); snap = true; storm = mode === 'planet' ? smooth(pt.L * 0.7, pt.L * 0.88, s) : 1; } };
 
 boot().catch((e) => { console.error(e); $('loadtxt').textContent = 'Não deu para abrir o jogo: ' + (e.message || e); });

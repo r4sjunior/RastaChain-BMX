@@ -1,6 +1,8 @@
 // O rasta na BMX: bicicleta modelada por código + personagem do RASTAX posado com cinemática inversa
 // (mãos no guidão, pés nos pedais). Frente = +Z, cima = +Y, origem no chão entre as rodas.
 import * as THREE from 'three';
+import { CEL } from './util.js';
+import { fundir } from './leve.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { rod, VERDE, OURO, VERMELHO } from './props.js';
@@ -43,7 +45,7 @@ function buildBike() {
   add(crank, new THREE.TorusGeometry(0.075, 0.008, 6, 22).rotateY(Math.PI / 2).translate(-0.045, 0, 0), steel);
   add(crank, mergeGeometries([rod(v(-0.06, 0, 0), v(0.06, 0, 0), 0.02), rod(v(0.07, 0, 0), v(0.075, 0, CRANK), 0.012), rod(v(-0.07, 0, 0), v(-0.075, 0, -CRANK), 0.012)]), steel);
   const pedals = [1, -1].map((s) => { const p = new THREE.Group(); p.position.set(s * 0.125, 0, s * CRANK); add(p, new THREE.BoxGeometry(0.1, 0.022, 0.09), black); crank.add(p); return p; });
-  return { G, rear, front, steer, crank, pedals, glass };
+  if (CEL) fundir(G); return { G, rear, front, steer, crank, pedals, glass };
 }
 
 // ---------- ossos no espaço do mundo ----------

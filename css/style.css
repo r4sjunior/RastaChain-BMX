@@ -103,3 +103,5 @@ kbd { display: inline-block; font: 700 11px var(--text); padding: 3px 7px; margi
 #eRank { margin-bottom: 18px; } #online .card { scrollbar-width: thin; }
 @media (max-height: 780px) { #online .card { padding: 12px 20px; } .conv b { font-size: 30px; } #oLista { gap: 4px; margin: 6px 0; } #oLista li { height: 30px; } #oLista img { height: 28px; width: 23px; } #online .uf { min-height: 0; margin-bottom: 6px; } #online .uf button { width: 32px; height: 32px; } #oRastas { margin-bottom: 8px; } #oMsg { margin-top: 10px; } #online .row { margin-top: 6px; } #oLargar { padding: 9px; } }
 @media (max-height: 480px) { #online h2 { display: none; } #oRastas { grid-template-columns: repeat(8, 34px); justify-content: center; } #oLista { grid-template-columns: 1fr 1fr; } #online .card { width: min(620px, 100%); } }
+#veu { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 1; }
+.touch .pop, .touch .logo, .touch #mapa svg { filter: none; }

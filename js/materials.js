@@ -1,6 +1,6 @@
 // Materiais: terra/rocha com textura projetada nos 3 eixos (sem UV), folhagem que balança e água.
 import * as THREE from 'three';
-import { noise3, rng } from './util.js';
+import { noise3, rng, CEL } from './util.js';
 
 export const U = { time: { value: 0 } };
 
@@ -36,7 +36,7 @@ const PISOS = {
 };
 export function groundMaterial({ rock = null, bump = 1, scale = 1, side = THREE.FrontSide, piso = '' } = {}) {
   const PX = PISOS[piso];
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0, side });
+  const m = CEL ? new THREE.MeshLambertMaterial({ vertexColors: true, side }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0, side });
   m.envMapIntensity = 0.55;
   m.onBeforeCompile = (s) => {
     s.uniforms.tD = { value: detail() };
@@ -51,13 +51,14 @@ export function groundMaterial({ rock = null, bump = 1, scale = 1, side = THREE.
       float gH;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       { vec3 w = pow(abs(normalize(vON)), vec3(4.)); w /= w.x+w.y+w.z;
-        vec3 a = tri(vOP*${(0.42 * scale).toFixed(3)}, w), b = tri(vOP*${(0.11 * scale).toFixed(3)}+.37, w), c = tri(vOP*${(1.3 * scale).toFixed(3)}+.7, w);
+        ${CEL ? `vec3 a = tri(vOP*${(0.42 * scale).toFixed(3)}, w), b = texture2D(tD, (vOP.xy + vOP.z*vec2(.7,-.5))*${(0.11 * scale).toFixed(3)}+.37).rgb, c = a;` // celular: 4 leituras em vez de 9
+          : `vec3 a = tri(vOP*${(0.42 * scale).toFixed(3)}, w), b = tri(vOP*${(0.11 * scale).toFixed(3)}+.37, w), c = tri(vOP*${(1.3 * scale).toFixed(3)}+.7, w);`}
         ${PX ? `float rel = 0., pm = smoothstep(2.62,2.5,abs(vP.y) + (a.r-.5)*.25); { vec3 cor = vec3(0.); vec2 q = vP; ${PX} diffuseColor.rgb = mix(diffuseColor.rgb, cor*1.35, pm*(.82+.18*b.b)); }` : ''}
         float soil = .62 + .36*a.r + .3*c.r + .3*(b.b-.5);
         float rk = .4 + .5*b.g + .42*a.g + .25*c.r;
         diffuseColor.rgb *= mix(soil, rk, vRock);
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(1.1,1.02,.9), (b.b-.4)*vRock);
-        gH = mix(a.r*.05 + c.r*.03, b.g*.35 + a.g*.12 + c.r*.02, vRock) * ${bump.toFixed(2)}; ${PX ? 'gH = mix(gH, gH*.35 + rel, pm);' : ''} }`)
+        gH = mix(a.r*.05 + c.r*.03, b.g*.35 + a.g*.12 + c.r*.02, vRock) * ${(CEL ? bump * 0.7 : bump).toFixed(2)}; ${PX ? 'gH = mix(gH, gH*.35 + rel, pm);' : ''} }`)
       .replace('#include <normal_fragment_maps>', `
       { vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition); float hx = dFdx(gH), hy = dFdy(gH);
         vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx); float det = dot(dpx, r1);

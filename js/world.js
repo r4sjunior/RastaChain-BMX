@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { R, makeFrame } from './track.js';
 import { groundMaterial, waterMaterial, U } from './materials.js';
-import { lerp, smooth, fbm, ridge, noise3, rng, TAU } from './util.js';
+import { lerp, smooth, fbm, ridge, noise3, rng, TAU, CEL } from './util.js';
 import * as P from './props.js';
 import { arvore } from './flora.js';
 import { enfeitar } from './fase.js';
@@ -246,7 +246,7 @@ export class Planet {
     _d.copy(up).multiplyScalar(0.8).addScaledVector(right, -0.62).addScaledVector(fwd, 0.34).normalize(); this.sunDir.lerp(_d, k).normalize();
     this.sun.position.copy(this.sunDir).multiplyScalar(60);
     this.sun.color.lerp(_t.set(day.sun).lerp(_t2.set(0x9fb0c4), storm * 0.8), 0.2); this.sun.intensity = lerp(this.sun.intensity, day.sunI * (1 - storm * 0.72), 0.2);
-    this.hemi.position.copy(up); this.hemi.color.lerp(_t.set(day.amb), 0.2); this.hemi.groundColor.lerp(_t.set(day.gnd), 0.2); this.hemi.intensity = lerp(this.hemi.intensity, day.ambI * (1 - storm * 0.35), 0.2);
+    this.hemi.position.copy(up); this.hemi.color.lerp(_t.set(day.amb), 0.2); this.hemi.groundColor.lerp(_t.set(day.gnd), 0.2); this.hemi.intensity = lerp(this.hemi.intensity, day.ambI * (CEL ? 1.35 : 1) * (1 - storm * 0.35), 0.2);
   }
   update(t, beat) {
     U.time.value = t; for (const a of this.anim) a(t);

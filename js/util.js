@@ -23,3 +23,6 @@ export function noise3(x, y, z) {
 }
 export function fbm(x, y, z, o = 4) { let a = 0.5, s = 0; for (let i = 0; i < o; i++) { s += a * noise3(x, y, z); x *= 2.03; y *= 2.03; z *= 2.03; a *= 0.5; } return s; }
 export function ridge(x, y, z, o = 4) { let a = 0.5, s = 0; for (let i = 0; i < o; i++) { const n = 1 - Math.abs(noise3(x, y, z)); s += a * n * n; x *= 2.1; y *= 2.1; z *= 2.1; a *= 0.5; } return s; }
+
+// celular ou tablet: usa o caminho de desenho leve (leve.js)
+export const CEL = (() => { if (typeof matchMedia === 'undefined') return false; const q = new URLSearchParams(location.search).get('cel'); return q ? q === '1' : matchMedia('(pointer: coarse)').matches; })();
