@@ -1,9 +1,14 @@
-# RastaChain BMX
+# CRYPTORASTAS BMX GAME
 
 Os rastas do RASTAX numa BMX, dando voltas em mini-planetas: um para cada estado brasileiro e o Distrito Federal (27 fases),
 cada um com pontos turísticos, cultura, comida típica e gruta. Brasília é um mapa extra: a estrela ao lado do Brasil no menu.
 Cada túnel tem o tema do seu estado. Três voltas: dia, pôr do sol e noite.
 Em cada uma: rampas → tempestade → caverna (wallride) → paredão → salto de volta ao planeta.
+Cada volta tem uns 650 m: o planeta (raio 20) dá 200–220 m e a caverna 440 m.
+
+**Resgate a palavra CRYPTORASTAS:** as 12 letras estão espalhadas pela volta, na ordem do percurso (5 no planeta, 7 na caverna):
+em cima dos vãos das rampas, na beira da pista e no alto das paredes da caverna. Letra pega fica pega nas voltas seguintes.
+Cada letra vale 250 e um pouco de turbo; a palavra completa vale 5000.
 
 **Jogar:** abra `JOGAR.bat` (precisa do Node.js) ou `node tools/serve.mjs 5183` e http://localhost:5183
 
@@ -17,7 +22,11 @@ Em cada uma: rampas → tempestade → caverna (wallride) → paredão → salto
 | Frontflip (no ar) | soltar e apertar W | LB | — |
 | 360 (no ar) | Q / E | X / Y | — |
 | Trocar de estado / de rasta (menu) | ↑ ↓ / ← → | — | ‹ › ou o mapa |
-| Câmera planeta/perseguição · som · pausa | C · M · Esc | Select · — · Start | — · — · II |
+| Câmera automática/atrás · som · pausa | C · M · Esc | Select · — · Start | 🌍/🎥 · — · II |
+
+Câmera: **automática** mostra o planeta e vai para trás do rasta perto da caverna; **atrás** fica sempre atrás dele. Troque a qualquer hora (botão 🎥 no menu, 🌍/🎥 no celular); a escolha fica salva.
+
+Obstáculos: troncos e **pilhas de pneus** no planeta (desvie ou pule), **poças de lama** que seguram a bike, pedras e **cancelas listradas** na caverna (pule ou passe pela parede).
 
 Solte o giro antes de pousar: o rasta completa a volta sozinho. Pousar torto derruba.
 Moedas e manobras enchem o turbo. Dar a volta inteira no tubo vale 1500.

@@ -24,7 +24,7 @@ export class Cave {
   // trechos avermelhados de cada parede
   redAt(s, th) {
     th *= this.t.mir;
-    const a = smooth(14, 30, s) * (1 - smooth(70, 88, s)) * Math.max(0, -Math.sin(th)) + smooth(96, 110, s) * (1 - smooth(168, 182, s)) * Math.max(0, Math.sin(th));
+    const K = this.t.K; const a = smooth(14 * K, 30 * K, s) * (1 - smooth(70 * K, 88 * K, s)) * Math.max(0, -Math.sin(th)) + smooth(96 * K, 110 * K, s) * (1 - smooth(168 * K, 182 * K, s)) * Math.max(0, Math.sin(th));
     return a * smooth(0.5, 1.4, Math.abs(Math.atan2(Math.sin(th), Math.cos(th))));
   }
 
@@ -97,7 +97,7 @@ export class Cave {
     for (let i = 0; i < 260; i++) { const s = 4 + r() * (t.open + 22), th = side() * (1.75 + r() * 1.25); if (Math.abs(th) < t.cut(s) - 0.25) put(s, th, 0.15 + r() * r() * 0.75, 0.2); }
     for (let i = 0; i < 70; i++) put(4 + r() * (t.L - 40), side() * (0.5 + r() * 1.2), 0.07 + r() * 0.1, 0.15);
     // obstáculos: dá para desviar subindo a parede ou pular
-    for (const [s, th] of [[31, 0.15], [40, -0.35], [84, 0.3], [98, -0.1], [99, 0.35], [113, -0.35], [156, 0.05], [168, 0.45], [207, -0.3], [220, 0.25], [221, -0.15]]) put(s, th * t.mir, 0.72, 0.12, true);
+    for (const [s, th] of [[31, 0.15], [40, -0.35], [84, 0.3], [98, -0.1], [99, 0.35], [113, -0.35], [156, 0.05], [168, 0.45], [207, -0.3], [220, 0.25], [221, -0.15]]) put(s * t.K, th * t.mir, 0.72, 0.12, true);
     // paredões em volta da saída
     for (let i = 0; i < 22; i++) {
       const s = lerp(t.open + 4, t.L - 8, r()), rr = t.rad(s); t.center(s, f);
@@ -111,7 +111,7 @@ export class Cave {
     this.hemi = new THREE.HemisphereLight(0x6b7f99, 0x2a1c16, 0.5);
     this.head = new THREE.SpotLight(0xffe3b0, 260, 42, 0.36, 0.55, 1.35);   // farol da bike
     this.fill = new THREE.PointLight(0xc8b8a8, 9, 13, 1.6);                 // ilumina o rasta por trás
-    this.reds = [[26, -1.9], [46, -1.9], [66, -2], [112, 1.9], [136, 2], [160, 1.9]].map(([s, th]) => { this.t.place(s, th * this.t.mir, 1.6, this.f); return { s, pos: this.f.pos.clone() }; });
+    this.reds = [[26, -1.9], [46, -1.9], [66, -2], [112, 1.9], [136, 2], [160, 1.9]].map(([s0, th]) => { const s = s0 * this.t.K; this.t.place(s, th * this.t.mir, 1.6, this.f); return { s, pos: this.f.pos.clone() }; });
     this.red = [0, 1].map(() => new THREE.PointLight(this.brilho, 0, 22, 1.3));
     this.sun = new THREE.DirectionalLight(0xfff2dc, 0); const s = this.sun.shadow;
     s.mapSize.set(1024, 1024); s.camera.left = s.camera.bottom = -14; s.camera.right = s.camera.top = 14; s.camera.far = 70; s.bias = -0.0008; s.normalBias = 0.06; this.sun.castShadow = true;

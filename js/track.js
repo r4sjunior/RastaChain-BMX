@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { clamp, lerp, smooth, mod, TAU, fbm, rng } from './util.js';
 
-export const R = 17;       // raio do planeta
+export const R = 20;       // raio do planeta (era 17: pistas ~18% mais longas)
+export const RK = R / 17;  // escala em relação ao planeta original (câmera, sombra, malha)
 const V = THREE.Vector3;
 
 // ---------- planeta ----------
@@ -51,7 +52,7 @@ export class PlanetTrack {
     // lombadas (corcovas) entre as rampas
     this.rollers = [{ s: L * 0.375, n: 3, h: 0.5, w: 4 }, { s: L * 0.88, n: 2, h: 0.55, w: 4.2 }];
     if (cfg) this.layout(cfg);
-    else { this.logs = [{ s: L * 0.125, x: -1.3, w: 1.3 }, { s: L * 0.625, x: 1.3, w: 1.3 }]; this.food = L * 0.45; }
+    else { this.logs = [{ s: L * 0.125, x: -1.3, w: 1.3 }, { s: L * 0.625, x: 1.3, w: 1.3 }]; this.food = L * 0.45; this.tires = []; this.mud = []; }
     this.mouth = L - 8.6; // boca da caverna
     this.exit = 3;        // onde o voo da saída reaparece
   }
@@ -72,6 +73,31 @@ export class PlanetTrack {
       else if (i === 2 && len > 8.5) this.rollers.push({ s: c - 4.2, n: 2, h: 0.45 + nivel * 0.03, w: 4.2 });
       else if (i < 2 + nivel) log(c);
     });
+    this.extras(nivel, r);
+  }
+  // obstáculos novos nos trechos livres: pilhas de pneus (bater derruba: desvie ou pule) e poças de lama (seguram a bike)
+  extras(nivel, r) {
+    const L = this.L, busy = [[0, 20], [L - 20, L]];
+    for (const q of this.ramps) busy.push([q.s - 3, q.s + q.up + q.gap + q.down + 2]);
+    for (const q of this.rollers) busy.push([q.s - 1, q.s + q.n * q.w + 1]);
+    for (const q of this.logs) busy.push([q.s - 3.5, q.s + 3.5]);
+    busy.push([this.food - 4, this.food + 4]); busy.sort((a, b) => a[0] - b[0]);
+    const gaps = []; let a = 0; for (const [u, v] of busy) { if (u - a >= 7) gaps.push([a, u]); a = Math.max(a, v); } if (L - a >= 7) gaps.push([a, L]);
+    this.tires = []; this.mud = []; let n = 0;
+    for (const [u, v] of gaps) {
+      const len = v - u, c = (u + v) / 2, ml = Math.min(5.4, len - 1.5);
+      if (len >= 17) { this.mud.push({ s: c - 6.5, len: 5.5, x: (r() - 0.5) * 1.2, w: 1.55 }); this.tires.push({ s: c + 4.5, x: r() < 0.5 ? -1.45 : 1.45, r: 0.55 }); }
+      else if (n++ % 2 === 0) this.tires.push({ s: c, x: r() < 0.5 ? -1.4 : 1.4, r: 0.55 });
+      else this.mud.push({ s: c - ml / 2, len: ml, x: (r() - 0.5) * 1.4, w: 1.5 });
+    }
+  }
+  inMud(s, x) { for (const m of this.mud) if (s > m.s && s < m.s + m.len && Math.abs(x - m.x) < m.w) return true; return false; }
+  // letras de CRYPTORASTAS no planeta: em cima dos vãos das rampas e na beira da pista
+  letterSpots(n) {
+    const out = this.ramps.map((q) => ({ s: q.s + q.up + q.gap * 0.5, l: 0, h: q.h + 1.9 }));
+    const side = [0.2, 0.42, 0.62, 0.8].map((k) => this.L * k).filter((s) => out.every((o) => Math.abs(o.s - s) > 12));
+    let i = 0; while (out.length < n && i < side.length) { out.push({ s: side[i], l: (i % 2 ? 1 : -1) * 1.9, h: 1.15 }); i++; }
+    return out.slice(0, n).sort((a, b) => a.s - b.s);
   }
   idx(s) { return mod(s / this.ds, this.N); }
   kappa(s) { const f = this.idx(s), i = Math.floor(f), t = f - i; return lerp(this.k[i], this.k[(i + 1) % this.N], t); }
@@ -135,17 +161,17 @@ export const makeFrame = () => ({ pos: new V(), up: new V(), fwd: new V(), right
 export class CaveTrack {
   constructor(cfg = null) {
     const amp = (this.mir = cfg?.m ? -1 : 1) * (cfg ? 0.8 + ((cfg.seed * 37) % 10) * 0.035 : 1), fase = cfg ? (cfg.seed * 1.7) % 6 : 0;
-    this.L = 300; this.ds = 0.25; this.N = Math.round(this.L / this.ds) + 60;
+    this.L = 440; this.K = this.L / 300; this.ds = 0.25; this.N = Math.round(this.L / this.ds) + 60; // K: a caverna original (300 m) esticada; o que era fixo em metros escala junto
     this.c = []; this.t = []; this.u = []; this.r = []; this.ky = [];
     const p = new V(0, 0, 0); let yaw = 0;
-    const L = this.L;
-    const bend = (s, a, b, k) => k * smooth(a, a + 14, s) * (1 - smooth(b - 14, b, s));
+    const L = this.L, K = this.K, kc = 1 / Math.sqrt(K); // curvas mais longas, um pouco mais abertas
+    const bend = (s, a, b, k) => k * kc * smooth(a * K, a * K + 14, s) * (1 - smooth(b * K - 14, b * K, s));
     for (let i = 0; i < this.N; i++) {
       const s = i * this.ds;
       const k = amp * (bend(s, 22, 72, 0.034) + bend(s, 78, 128, -0.04) + bend(s, 140, 180, 0.03) + bend(s, 188, 232, -0.032));
       yaw -= k * this.ds;
       // sobe e desce; no fim vira um paredão (quarter pipe) que lança o rasta para o céu
-      const pitch = -0.1 * smooth(0, 20, s) + 0.1 * Math.sin(s * 0.045 + fase * smooth(0, 40, s)) * (1 - smooth(230, 250, s)) + 0.1 * smooth(220, 250, s) + 1.12 * Math.pow(smooth(L - 27, L + 6, s), 1.15);
+      const pitch = -0.1 * smooth(0, 20, s) + 0.1 * Math.sin(s * 0.045 + fase * smooth(0, 40, s)) * (1 - smooth(230 * K, 250 * K, s)) + 0.1 * smooth(220 * K, 250 * K, s) + 1.12 * Math.pow(smooth(L - 27, L + 6, s), 1.15);
       const t = new V(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
       const r = new V(-Math.cos(yaw), 0, Math.sin(yaw));
       this.c.push(p.clone()); this.t.push(t); this.r.push(r); this.u.push(new V().crossVectors(r, t)); this.ky.push(k);
@@ -153,10 +179,20 @@ export class CaveTrack {
     }
     this.open = L - 62; // daqui em diante o teto some e entra a luz do dia
     this.ramps = [
-      { s: 60, up: 6, h: 1.25, gap: 5, down: 6, hd: 0.7 },
-      { s: 131, up: 6.5, h: 1.45, gap: 6, down: 7, hd: 0.9 },
-      { s: 181, up: 6, h: 1.3, gap: 5, down: 6, hd: 0.8 },
+      { s: 63, up: 5.5, h: 1.2, gap: 5, down: 6, hd: 0.7 },  // nova: pulo duplo no começo
+      { s: 60 * K, up: 6, h: 1.25, gap: 5, down: 6, hd: 0.7 },
+      { s: 131 * K, up: 6.5, h: 1.45, gap: 6, down: 7, hd: 0.9 },
+      { s: 181 * K, up: 6, h: 1.3, gap: 5, down: 6, hd: 0.8 },
+      { s: 334, up: 6.5, h: 1.5, gap: 6, down: 7, hd: 0.9 },  // nova: salto grande antes da saída
     ];
+    // cancelas atravessadas no chão (obstáculo novo): pule ou passe pela parede
+    this.bars = [114, 219, 293, 360].map((s) => ({ s, w: 0.8 }));
+  }
+  // letras de CRYPTORASTAS na caverna: em cima das rampas e no alto das paredes (pede wallride)
+  letterSpots(n) {
+    const out = this.ramps.map((q) => ({ s: q.s + q.up + q.gap * 0.5, l: 0, h: q.h + 1.6 }));
+    for (const [s, l] of [[155, 1.5], [285, -1.5], [350, 1.5]]) if (out.length < n) out.push({ s, l: l * this.mir, h: 1.1 });
+    return out.slice(0, n).sort((a, b) => a.s - b.s);
   }
   kappa(s) { return this.ky[clamp(Math.round(s / this.ds), 0, this.N - 1)]; }
   rampH(s) {

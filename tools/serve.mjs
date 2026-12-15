@@ -1,4 +1,4 @@
-// Servidor do RastaChain BMX: arquivos do jogo + salas online. Uso: node tools/serve.mjs [porta]
+// Servidor do CRYPTORASTAS BMX GAME: arquivos do jogo + salas online. Uso: node tools/serve.mjs [porta]
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -33,4 +33,4 @@ const server = http.createServer((req, res) => {
 });
 ligarSalas(server);
 server.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `\n  A porta ${port} já está em uso: o jogo já está aberto em outra janela.\n  Feche a outra janela preta e abra de novo.\n` : e); process.exit(1); });
-server.listen(port, () => { if (SITE) return console.log(`RastaChain BMX: salas online na porta ${port}`); console.log(`\n  RASTACHAIN BMX\n\n  Neste computador:  http://localhost:${port}`); for (const ip of daRede()) console.log(`  Na mesma rede:     http://${ip}:${port}`); console.log('\n  Deixe esta janela aberta enquanto joga.\n'); });
+server.listen(port, () => { if (SITE) return console.log(`CRYPTORASTAS BMX GAME: salas online na porta ${port}`); console.log(`\n  CRYPTORASTAS BMX GAME\n\n  Neste computador:  http://localhost:${port}`); for (const ip of daRede()) console.log(`  Na mesma rede:     http://${ip}:${port}`); console.log('\n  Deixe esta janela aberta enquanto joga.\n'); });

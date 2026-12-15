@@ -1,7 +1,7 @@
 // O mini-planeta: terreno, pista com rampas, montanhas, lagoa, acampamento, sound system e boca da caverna.
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { R, makeFrame } from './track.js';
+import { R, RK, makeFrame } from './track.js';
 import { groundMaterial, waterMaterial, U } from './materials.js';
 import { lerp, smooth, fbm, ridge, noise3, rng, TAU, CEL } from './util.js';
 import * as P from './props.js';
@@ -86,7 +86,7 @@ export class Planet {
   ground(d) { return this.terrain(d).h; }
 
   buildTerrain() {
-    let g = new THREE.BoxGeometry(2, 2, 2, 104, 104, 104); g.deleteAttribute('uv'); g.deleteAttribute('normal'); g = mergeVertices(g, 1e-5);
+    const seg = Math.round(104 * RK); let g = new THREE.BoxGeometry(2, 2, 2, seg, seg, seg); g.deleteAttribute('uv'); g.deleteAttribute('normal'); g = mergeVertices(g, 1e-5);
     const p = g.attributes.position, n = p.count, col = new Float32Array(n * 3), rk = new Float32Array(n), d = new V(), c = new THREE.Color();
     for (let i = 0; i < n; i++) {
       d.set(Math.tan(p.getX(i) * 0.7854), Math.tan(p.getY(i) * 0.7854), Math.tan(p.getZ(i) * 0.7854)).normalize();
@@ -237,7 +237,7 @@ export class Planet {
 
   buildLights() {
     this.sun = new THREE.DirectionalLight(0xffffff, 3); const s = this.sun.shadow;
-    s.mapSize.set(2048, 2048); s.camera.left = s.camera.bottom = -25; s.camera.right = s.camera.top = 25; s.camera.near = 5; s.camera.far = 120; s.bias = -0.0006; s.normalBias = 0.05;
+    s.mapSize.set(2048, 2048); s.camera.left = s.camera.bottom = -25 * RK; s.camera.right = s.camera.top = 25 * RK; s.camera.near = 5; s.camera.far = 120; s.bias = -0.0006; s.normalBias = 0.05;
     this.sun.castShadow = true; this.hemi = new THREE.HemisphereLight(0xffffff, 0x886655, 1); this.scene.add(this.sun, this.sun.target, this.hemi);
     this.sunDir = new V(0, 1, 0);
   }

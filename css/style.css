@@ -38,7 +38,7 @@ kbd { display: inline-block; font: 700 11px var(--text); padding: 3px 7px; margi
 .coins { display: inline-flex; align-items: center; gap: 7px; font: 20px var(--display); margin-top: 5px; } .coins i { width: 18px; height: 18px; border-radius: 50%; background: var(--green); border: 4px solid var(--gold); }
 .sp { font: 46px var(--display); line-height: 1; } .sp small { font-size: 14px; margin-left: 5px; }
 .turbo { width: 190px; height: 13px; margin: 7px 0 5px auto; background: rgba(0,0,0,.45); border-radius: 7px; overflow: hidden; } #hTurbo { height: 100%; background: linear-gradient(90deg, var(--green), var(--gold), var(--red)); background-size: 190px 100%; }
-.prog { position: absolute; left: 50%; top: 26px; width: min(300px, 34vw); transform: translateX(-50%); height: 8px; display: flex; gap: 4px; } .prog em { flex: 165; background: #d98748; border-radius: 4px; } .prog em.cv { flex: 300; background: #4b4450; } .prog b { position: absolute; top: -5px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: var(--gold); border: 3px solid var(--ink); }
+.prog { position: absolute; left: 50%; top: 26px; width: min(300px, 34vw); transform: translateX(-50%); height: 8px; display: flex; gap: 4px; } .prog em { flex: 210; background: #d98748; border-radius: 4px; } .prog em.cv { flex: 440; background: #4b4450; } .prog b { position: absolute; top: -5px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: var(--gold); border: 3px solid var(--ink); }
 #bPause { pointer-events: auto; display: none; position: absolute; left: 50%; top: 46px; transform: translateX(-50%); width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(0,0,0,.35); color: var(--paper); font: 15px var(--display); }
 
 #pops { position: fixed; left: 0; right: 0; top: 17%; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; z-index: 6; }
@@ -74,8 +74,8 @@ kbd { display: inline-block; font: 700 11px var(--text); padding: 3px 7px; margi
 #postal { position: fixed; left: 24px; bottom: 26px; z-index: 6; display: flex; gap: 10px; align-items: center; max-width: min(400px, 72vw); padding: 10px 16px 10px 12px; border-radius: 12px; background: rgba(26,16,32,.84); color: var(--paper); pointer-events: none; opacity: 0; transform: translateX(-30px); transition: opacity .25s, transform .25s; } #postal.on { opacity: 1; transform: none; } #postal i { font-style: normal; font-size: 24px; } #postal b { display: block; font: 18px/1.1 var(--display); color: var(--gold); } #postal span { font-size: 13px; font-weight: 600; }
 #trip { position: fixed; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center; pointer-events: none; opacity: 0; transition: opacity .12s; background: radial-gradient(circle at 60% 50%, rgba(26,16,32,.5), transparent 60%); font: clamp(20px, 2.6vw, 34px) var(--display); padding-left: min(430px, 30vw); text-shadow: 0 3px 8px #000; } #trip.on { opacity: 1; }
 .touch #postal { left: 14px; bottom: auto; top: 118px; }
-@media (max-width: 640px) { #trip { padding: 0; align-items: flex-start; padding-top: 18vh; } #menu .card { background: rgba(26,16,32,.72); border-radius: 18px; padding: 14px; } #menu .logo { font-size: 34px; } .uf { margin-top: 8px; } #ufLema { margin: 4px 0 6px; } .uf b { font-size: 21px; } .brasil { grid-template-columns: 1fr 1fr; } #pontos { font-size: 11.5px; } #bPlay { font-size: 22px; } }
-@media (max-height: 700px) { #menu .logo { font-size: 36px; } .brasil { grid-template-columns: .85fr 1fr; } .uf { margin-top: 8px; } }
+@media (max-width: 640px) { #trip { padding: 0; align-items: flex-start; padding-top: 18vh; } #menu .card { background: rgba(26,16,32,.72); border-radius: 18px; padding: 14px; } #menu .logo { font-size: 28px; } .uf { margin-top: 8px; } #ufLema { margin: 4px 0 6px; } .uf b { font-size: 21px; } .brasil { grid-template-columns: 1fr 1fr; } #pontos { font-size: 11.5px; } #bPlay { font-size: 22px; } }
+@media (max-height: 700px) { #menu .logo { font-size: 32px; } .brasil { grid-template-columns: .85fr 1fr; } .uf { margin-top: 8px; } }
 @media (max-height: 560px) { .touch #postal { top: 92px; } #menu .logo { display: none; } .brasil { grid-template-columns: .6fr 1fr; } }
 #menu { background: linear-gradient(90deg, rgba(20,8,18,.86), rgba(20,8,18,.66) 30%, rgba(20,8,18,.12) 46%, transparent 60%); } #mapa path { fill: rgba(255,246,230,.42); }
 .card { touch-action: pan-y; } #menu.ajuda .brasil, #menu.ajuda #ufLema { display: none; } .touch #bKeys { display: none; }
@@ -83,7 +83,7 @@ kbd { display: inline-block; font: 700 11px var(--text); padding: 3px 7px; margi
 @media (max-height: 560px) { #bPlay { position: sticky; bottom: 0; z-index: 2; font-size: 20px; padding: 9px; box-shadow: 0 0 0 4px rgba(26,16,32,.75); } .who #name { display: none; } }
 #bsb { cursor: pointer; } #bsb rect { fill: #1f5fb4; stroke: #fff6e6; stroke-width: .3; } #bsb text { font: 900 4.2px sans-serif; text-anchor: middle; fill: #ffc61a; pointer-events: none; } #mapa #bsb .fio { fill: none; stroke: #fff6e6; stroke-width: .25; stroke-dasharray: .7 .5; } #bsb:hover rect { fill: #3a80e0; } #bsb.ok rect { fill: #1d9a4f; } #bsb.on rect { fill: #e0262b; }
 
-/* ---------- RastaChain BMX: marca e modo online ---------- */
+/* ---------- CRYPTORASTAS BMX GAME: marca e modo online ---------- */
 .logo { font-size: clamp(34px, 5vw, 70px); } .logo span { -webkit-text-stroke-width: 2px; } .logo .x { transform: none; color: var(--paper); } .logo em { display: block; width: max-content; margin-top: .14em; font-style: normal; font-size: .36em; line-height: 1; letter-spacing: .34em; padding: .28em .1em .22em .44em; border-radius: .3em; color: var(--ink); background: var(--gold); } #loading .logo em { margin-inline: auto; }
 #menu .logo { font-size: clamp(30px, 3.5vw, 46px); }
 .jogar { display: grid; grid-template-columns: 1.35fr 1fr; gap: 10px; } .jogar .btn { padding-inline: 6px; font-size: 22px; } .btn.big.on { background: var(--green); color: var(--paper); box-shadow: 0 6px 0 #0d5a2b; } .btn.big.on:hover { background: #25b35e; } .btn:disabled { opacity: .45; cursor: default; }
@@ -105,3 +105,12 @@ kbd { display: inline-block; font: 700 11px var(--text); padding: 3px 7px; margi
 @media (max-height: 480px) { #online h2 { display: none; } #oRastas { grid-template-columns: repeat(8, 34px); justify-content: center; } #oLista { grid-template-columns: 1fr 1fr; } #online .card { width: min(620px, 100%); } }
 #veu { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 1; }
 .touch .pop, .touch .logo, .touch #mapa svg { filter: none; }
+
+/* ---------- CRYPTORASTAS: letras resgatadas e câmera ---------- */
+#hWord { position: absolute; left: 50%; top: 40px; transform: translateX(-50%); display: flex; gap: 1px; font: 22px var(--display); letter-spacing: 0; padding: 3px 10px; border-radius: 10px; background: rgba(0,0,0,.28); }
+#hWord i { font-style: normal; width: 1.15em; text-align: center; color: rgba(255,244,216,.32); transition: color .25s; }
+#hWord i.ok { color: var(--gold); -webkit-text-stroke: 1px #1a0c14; } #hWord i.ok:nth-child(3n+1) { color: #5fe08f; } #hWord i.ok:nth-child(3n) { color: #ff5a4a; }
+#hWord i.pulse { animation: letra .6s ease-out; } @keyframes letra { 0% { transform: scale(2.2) translateY(6px); } 100% { transform: none; } }
+#bCamT { pointer-events: auto; display: none; position: absolute; left: calc(50% + 32px); top: 64px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(0,0,0,.35); color: var(--paper); font-size: 17px; }
+.touch #bCamT { display: block; } .touch #bPause { top: 64px; transform: translateX(calc(-50% - 26px)); }
+@media (max-width: 640px) { #hWord { top: 12px; font-size: 16px; padding: 2px 6px; } }

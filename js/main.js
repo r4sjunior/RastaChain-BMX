@@ -1,15 +1,16 @@
-// RastaChain BMX — BMX no mini-planeta. Junta pista, cenário, física, câmera, som e interface.
+// CRYPTORASTAS BMX GAME — BMX no mini-planeta. Junta pista, cenário, física, câmera, som e interface.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { PlanetTrack, CaveTrack, makeFrame, R } from './track.js';
+import { PlanetTrack, CaveTrack, makeFrame, R, RK } from './track.js';
 import { Planet } from './world.js';
 import { Cave } from './cave.js';
 import { Rider } from './rider.js';
-import { Sim, LAPS } from './sim.js';
+import { Sim, LAPS, WORD } from './sim.js';
+import { Extras } from './letras.js';
 import { Sky, DAYS } from './sky.js';
 import { Dust, FinalShader } from './fx.js';
 import { Input } from './input.js';
@@ -67,7 +68,7 @@ function pinta(dt) {
 // ---------- mundo ----------
 const audio = new GameAudio();
 let estado = porUF(qs.get('uf')?.toUpperCase()) || porUF(store.get('uf', 'RJ')) || porUF('RJ'), alvo = estado, viagem = false, env = null, foodObj = null, vistos = new Set();
-let pt, ct, sim, sky, rider, dustP, dustC, coinMesh, cur = null;
+let pt, ct, sim, sky, rider, dustP, dustC, coinMesh, extras, cur = null;
 let charId = store.get('char', 'rasta01'), state = 'load', T = 0, camK = 0, camMode = store.get('cam', 0), storm = 0, flash = 0, black = 0, shake = 0, slow = 1, endT = 0, countT = 0;
 const F = makeFrame(), G = makeFrame(), up = new V(0, 1, 0), fw = new V(0, 0, 1), rt = new V(), eye = new V(), look = new V(), camUp = new V(0, 1, 0), eyeN = new V(), lookN = new V(), _a = new V(), _b = new V(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
 let thCam = 0, lean = 0, dayIdx = 0, day = { ...DAYS[0] };
@@ -94,7 +95,8 @@ async function montar(e, aviso = () => {}) {
   aviso(0.75, 'Cavando a caverna…'); await wait(); cave = new Cave(ct, e); sim.hazards = cave.hazards; if (!sky) { sky = new Sky(planet.scene); if (CEL) { ceu = new CeuLeve(sky); ceu.tamanho(innerWidth, innerHeight); } } applyShadows();
   planet.scene.environment = env; cave.scene.environment = env; planet.scene.environmentIntensity = 0.5; cave.scene.environmentIntensity = 0.06;
   for (const l of pt.logs) { const o = log(l.w * 2, 0.2); pt.place(l.s, l.x, pt.H(l.s, l.x) - 0.05, F); o.position.copy(F.pos); o.quaternion.setFromRotationMatrix(_m.makeBasis(F.right.clone().negate(), F.up, F.fwd)); planet.scene.add(o); }
-  dustP = new Dust(planet.scene); dustC = new Dust(cave.scene); buildCoins();
+  extras = new Extras(pt, ct, sim, planet.scene, cave.scene);
+  dustP = new Dust(planet.scene); dustC = new Dust(cave.scene); buildCoins(); buildWord();
   if (CEL) { planet.corte = new Corte(planet.scene, true, [sky.mesh, planet.plane, planet.birds.m]); cave.corte = new Corte(cave.scene, false, [sky.mesh, cave.bats.m]); }
   foodObj = comida(e.prato || ['Coco gelado', 'cuia', [0x5a8a3c, 0xf4f0e4, 0xffffff]]); foodObj.scale.setScalar(1.15); planet.scene.add(foodObj); cur = null; snapPlane = true;
 }
@@ -132,7 +134,7 @@ function drawCoins() {
     if (c.got || c.food || c.w !== sim.mode) { _m.makeScale(0, 0, 0); } else { _q.setFromRotationMatrix(_m.makeBasis(_a.copy(f.right).negate(), f.up, f.fwd)).multiply(_q2.setFromAxisAngle(Yax, T * 2.6 + c.s * 0.3)); _m.compose(_b.copy(f.pos).addScaledVector(f.up, Math.sin(T * 3 + c.s) * 0.07), _q, _one); }
     for (const m of coinMesh) m.setMatrixAt(n, _m); n++;
   }
-  for (const m of coinMesh) m.count = n;
+  for (const m of coinMesh) m.count = n; extras?.update(T);
   for (const m of coinMesh) m.instanceMatrix.needsUpdate = true;
 }
 const _q2 = new THREE.Quaternion(), Yax = new V(0, 1, 0), _one = new V(1, 1, 1);
@@ -162,9 +164,9 @@ function cameraStep(dt) {
     const k = camK * camK * (3 - 2 * camK), kk = snap ? 1 : 1 - Math.exp(-3.2 * dt);
     up.lerp(f.up, kk).normalize(); fw.lerp(f.fwd, snap ? 1 : 1 - Math.exp(-1.9 * dt)); fw.addScaledVector(up, -fw.dot(up)).normalize(); rt.crossVectors(fw, up);
     // câmera do planeta: de cima e por trás, com uma leve oscilação
-    const portrait = camera.aspect < 0.9 ? 1.5 : 1, a = 0.66, sw = 0.22 * Math.sin(T * 0.21), dist = (46 + hgt * 0.6) * portrait;
+    const portrait = camera.aspect < 0.9 ? 1.5 : 1, a = 0.66, sw = 0.22 * Math.sin(T * 0.21), dist = (46 * RK + hgt * 0.6) * portrait;
     _a.copy(up).multiplyScalar(Math.cos(a)).addScaledVector(fw, -Math.sin(a) * Math.cos(sw)).addScaledVector(rt, Math.sin(a) * Math.sin(sw) - 0.1).normalize();
-    eyeN.copy(_a).multiplyScalar(dist); lookN.copy(up).multiplyScalar(10.6 + hgt * 0.6).addScaledVector(fw, 2);
+    eyeN.copy(_a).multiplyScalar(dist); lookN.copy(up).multiplyScalar(10.6 * RK + hgt * 0.6).addScaledVector(fw, 2);
     const hi = sim.big ? lerp(2.2, -1.5, smooth(2, 12, sim.vh)) : 2.2;
     _a.copy(f.pos).addScaledVector(f.fwd, -5.6).addScaledVector(f.up, hi); _b.copy(f.pos).addScaledVector(f.fwd, 3.5).addScaledVector(f.up, 1.1);
     eyeN.lerp(_a, k); lookN.lerp(_b, k); fov = lerp(40, 62, k); camUp.copy(fw).multiplyScalar(1 - k).addScaledVector(up, 0.15 + k).normalize();
@@ -214,6 +216,8 @@ function events() {
   for (const e of sim.ev.splice(0)) {
     if (e.type === 'coin') { if (race) audio.collect(); const D = dust(); for (let i = 0; i < 7; i++) D.add(e.c.f.pos, jit(5), { life: 0.45, size: 0.14, grow: 0.1, a: 0.9, color: i % 2 ? 0xffc61a : 0xfff0a0 }); }
     else if (e.type === 'food') { if (race) { audio.checkpoint(); pop((estado.prato?.[0] || 'Coco gelado').toUpperCase(), 300); } for (let i = 0; i < 16; i++) dust().add(e.c.f.pos, jit(7), { life: 0.7, size: 0.18, grow: 0.2, a: 0.95, color: [0x1d9a4f, 0xffc61a, 0xe0262b][i % 3] }); }
+    else if (e.type === 'letter') { if (race) { audio.checkpoint(); pop(`LETRA ${e.c.ch}`, 250, true); } const D = dust(); for (let i = 0; i < 18; i++) D.add(e.c.o.position, jit(8), { life: 0.8, size: 0.2, grow: 0.3, a: 0.95, color: [0x1d9a4f, 0xffc61a, 0xe0262b][i % 3] }); wordHit = e.c.i; }
+    else if (e.type === 'word') { if (race) { audio.siren(0.9, 0.12); banner(WORD, 'palavra completa · +5000'); } }
     else if (e.type === 'jump' && race) audio.jump();
     else if (e.type === 'ramp' && e.v > 3) { if (race) audio.vault(); burst(10, { life: 0.6, size: 0.2, grow: 1.4, a: 0.35, color: 0xd9945c }, 1.5); }
     else if (e.type === 'land') { landK = 0.3 + e.p * 0.7; shake = Math.max(shake, e.p * 0.7); if (race && e.p > 0.1) audio.land(e.p); burst(8 + Math.round(e.p * 26), { life: 0.8, size: 0.25, grow: 2, a: 0.4, color: cur === 'cave' ? 0xb9a894 : 0xe0a06a }, 2 + e.p * 2); }
@@ -246,13 +250,21 @@ function pop(name, pts, small, bad) { const d = document.createElement('div'); d
 function banner(a, b = '') { const e = $('banner'); e.innerHTML = ''; const x = document.createElement('div'), y = document.createElement('small'); x.textContent = a; y.textContent = b; e.append(x, y); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
 const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}.${Math.floor((t * 10) % 10)}`;
 const show = (id) => { for (const p of ['menu', 'pause', 'end', 'online']) $(p).hidden = p !== id; $('hud').hidden = !['race', 'count', 'pause'].includes(state); document.body.classList.toggle('playing', state === 'race' || state === 'count'); };
-function hud() { $('hLap').textContent = `${Math.min(sim.lap, LAPS)}/${LAPS}`; $('hTime').textContent = fmt(sim.time); $('hScore').textContent = sim.score.toLocaleString('pt-BR'); $('hCoin').textContent = sim.coinsGot; $('hFood').textContent = `${sim.foods}/${LAPS}`; $('hSpeed').textContent = Math.round(sim.vs * 3.6); $('hTurbo').style.width = `${sim.turbo * 100}%`; const p = (sim.mode === 'planet' ? sim.s : pt.L + sim.s) / (pt.L + ct.L); $('hProg').style.left = `${clamp(p) * 100}%`; }
+function hud() { $('hLap').textContent = `${Math.min(sim.lap, LAPS)}/${LAPS}`; $('hTime').textContent = fmt(sim.time); $('hScore').textContent = sim.score.toLocaleString('pt-BR'); $('hCoin').textContent = sim.coinsGot; $('hFood').textContent = `${sim.foods}/${LAPS}`; wordHud(); $('hSpeed').textContent = Math.round(sim.vs * 3.6); $('hTurbo').style.width = `${sim.turbo * 100}%`; const p = (sim.mode === 'planet' ? sim.s : pt.L + sim.s) / (pt.L + ct.L); $('hProg').style.left = `${clamp(p) * 100}%`; }
 
+// a palavra no alto da tela: cada letra acende quando é resgatada
+let wordHit = -1;
+function buildWord() { $('hWord').replaceChildren(...[...WORD].map((ch) => { const b = document.createElement('i'); b.textContent = ch; return b; })); wordHit = -1; }
+function wordHud() { const l = $('hWord').children; for (const c of sim.letters) { l[c.i]?.classList.toggle('ok', c.got); if (c.i === wordHit) { l[c.i].classList.remove('pulse'); void l[c.i].offsetWidth; l[c.i].classList.add('pulse'); } } wordHit = -1; }
+// câmera: 0 = automática (vê o planeta), 1 = sempre atrás do rasta
+const CAMS = ['🎥 CÂMERA AUTO', '🎥 CÂMERA ATRÁS'];
+function trocaCam() { camMode ^= 1; store.set('cam', camMode); camLbl(); if (state === 'race') pop(camMode ? 'CÂMERA ATRÁS' : 'CÂMERA AUTOMÁTICA', 0, true); }
+function camLbl() { $('bCam').textContent = CAMS[camMode]; $('bCamT').textContent = camMode ? '🎥' : '🌍'; }
 function buildMenu() {
   const box = $('thumbs'); for (const c of CHARACTERS) { const b = document.createElement('button'), i = new Image(); i.src = `assets/retratos/${c.id}.webp`; i.alt = c.nome; b.title = c.nome; b.dataset.id = c.id; b.append(i); b.onclick = () => choose(c.id); box.append(b); }
   mark(); $('bPlay').onclick = start; $('bResume').onclick = pause; $('bRestart').onclick = start; $('bQuit').onclick = menu; $('bAgain').onclick = start; $('bNext').onclick = () => (net.on ? voltarSala() : proximo()); $('bKeys').onclick = () => $('menu').classList.toggle('ajuda'); $('bPrev').onclick = () => passo(-1); $('bNextUF').onclick = () => passo(1); buildMapa(); $('bMenu').onclick = menu; $('bPause').onclick = pause; montarOnline();
   $('bQual').onclick = () => { qual = (qual + 1) % 3; store.set(QK, qual); dynScale = 1; trava = false; const s = renderPass.scene; buildComposer(); renderPass.scene = s; ql(); }; const ql = () => { $('bQual').textContent = `🎨 ${QUAL[qual].n}`; }; ql();
-  $('bMute').onclick = () => { muted = !muted; initSound(); applyMute(); }; $('bMute').textContent = muted ? '🔇 SOM' : '🔊 SOM';
+  $('bMute').onclick = () => { muted = !muted; initSound(); applyMute(); }; $('bCam').onclick = $('bCamT').onclick = trocaCam; camLbl(); $('bMute').textContent = muted ? '🔇 SOM' : '🔊 SOM';
   addEventListener('pointerdown', initSound, { once: true }); addEventListener('keydown', initSound, { once: true });
 }
 let busy = false;
@@ -287,9 +299,9 @@ function pause() {
   if (state === 'race' || state === 'count') { was = state; state = 'pause'; audio.pause(true); show('pause'); } else if (state === 'pause') { state = was; audio.pause(false); show(null); } }
 let was = 'race', lastN = 4;
 function finish(fora = false) {
-  state = 'end'; $('banner').classList.remove('on'); const best = recorde(estado.uf), bonus = Math.max(0, Math.round((170 - sim.time) * 30)), clean = sim.falls ? 0 : 2000, score = sim.score + bonus + clean, rec = !best || score > best.score; const stars = 1 + (sim.foods >= LAPS ? 1 : 0) + (sim.falls ? 0 : 1);
+  state = 'end'; $('banner').classList.remove('on'); const best = recorde(estado.uf), bonus = Math.max(0, Math.round((230 - sim.time) * 30)), clean = sim.falls ? 0 : 2000, score = sim.score + bonus + clean, rec = !best || score > best.score; const stars = 1 + (sim.foods >= LAPS ? 1 : 0) + (sim.falls ? 0 : 1);
   if (!fora) store.set('uf.' + estado.uf, { score: Math.max(score, best?.score || 0), time: rec ? sim.time : best.time, stars: Math.max(stars, best?.stars || 0) }); ficha(); $('eUF').textContent = estado.nome; $('eStars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars); const px = seguinte(); $('bNext').textContent = `PRÓXIMO: ${px.uf}`; $('bNext').title = px.nome;
-  $('eScore').textContent = score.toLocaleString('pt-BR'); $('eRec').hidden = !rec || fora; $('eList').innerHTML = ''; for (const [a, b] of [['Tempo', fmt(sim.time)], ['Moedas', sim.coinsGot], [estado.prato?.[0] || 'Coco gelado', `${sim.foods}/${LAPS}`], ['Giros e manobras', sim.tricks], ['Quedas', sim.falls], ['Bônus de tempo', `+${bonus}`], ['Sem cair', clean ? '+2000' : '—']]) { const l = document.createElement('li'), s = document.createElement('span'), t = document.createElement('b'); s.textContent = a; t.textContent = b; l.append(s, t); $('eList').append(l); }
+  $('eScore').textContent = score.toLocaleString('pt-BR'); $('eRec').hidden = !rec || fora; $('eList').innerHTML = ''; for (const [a, b] of [['Tempo', fmt(sim.time)], ['Moedas', sim.coinsGot], [estado.prato?.[0] || 'Coco gelado', `${sim.foods}/${LAPS}`], [WORD, `${sim.word}/${WORD.length}`], ['Giros e manobras', sim.tricks], ['Quedas', sim.falls], ['Bônus de tempo', `+${bonus}`], ['Sem cair', clean ? '+2000' : '—']]) { const l = document.createElement('li'), s = document.createElement('span'), t = document.createElement('b'); s.textContent = a; t.textContent = b; l.append(s, t); $('eList').append(l); }
   const on = net.on; $('bAgain').hidden = on; $('eRank').hidden = !on; $('eList').hidden = on; $('bMenu').textContent = on ? 'SAIR DA SALA' : 'MENU'; if (on) { $('bNext').textContent = 'VOLTAR À SALA'; $('bNext').title = ''; $('eStars').textContent = ''; placar(); }
   audio.finish(); audio.setMusic('menu'); show('end');
 }
@@ -357,7 +369,7 @@ function adapt(raw, dt) { if (CEL) return adaptCel(raw, dt); if (raw > 0.2) retu
 const STEP = 1 / 120;
 function frame(dt) {
   const raw = input.poll(sim.air && !sim.crash);
-  if (raw.mute) { muted = !muted; applyMute(); } if (raw.pause) pause(); if (raw.cam && state === 'race') { camMode ^= 1; store.set('cam', camMode); }
+  if (raw.mute) { muted = !muted; applyMute(); } if (raw.pause) pause(); if (raw.cam && state !== 'load') trocaCam();
   if (state === 'menu' && raw.dx) { const i = CHARACTERS.findIndex((c) => c.id === charId); choose(CHARACTERS[mod(i + raw.dx, CHARACTERS.length)].id); }
   if (state === 'menu' && raw.dy) passo(raw.dy);
   if ((state === 'menu' || state === 'end') && raw.ok && !net.on) { start(); raw.jump = false; }

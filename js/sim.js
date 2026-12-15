@@ -3,12 +3,13 @@
 import { clamp, damp, mod, wrapPi, smooth, TAU } from './util.js';
 
 export const LAPS = 3;
+export const WORD = 'CRYPTORASTAS'; // as letras espalhadas pela volta, na ordem do percurso
 const G_PLANET = 14, G_CAVE = 17;
 
 export class Sim {
   constructor(planet, cave) {
     this.pt = planet; this.ct = cave; this.ev = [];
-    this.coins = this.layCoins();
+    this.coins = this.layCoins(); this.letters = this.layLetters();
     this.reset();
   }
   layCoins() {
@@ -18,13 +19,18 @@ export class Sim {
     for (const z of P.rollers) if (z.n === 3) for (let i = 0; i < 6; i++) put('planet', z.s + i * 2, Math.sin(i * 0.8) * 1.2, 1.2);
     put('planet', P.food, 0, 3.1); c[c.length - 1].food = true; // comida típica: só pulando
     const line = (a, b, f, st = 2.6) => { for (let s = a; s < b; s += st) put('cave', s, C.mir * f((s - a) / (b - a)), 1); };
-    line(12, 28, (u) => -0.5 * Math.sin(u * 3)); line(34, 58, (u) => -1.5 * Math.sin(u * Math.PI)); line(88, 124, (u) => 1.6 * Math.sin(u * Math.PI)); line(148, 178, (u) => -1.45 * Math.sin(u * Math.PI)); line(200, 232, (u) => 1.5 * Math.sin(u * Math.PI)); line(C.L - 44, C.L - 8, () => 0, 3);
+    const K = C.K; line(12 * K, 28 * K, (u) => -0.5 * Math.sin(u * 3)); line(34 * K, 58 * K, (u) => -1.5 * Math.sin(u * Math.PI)); line(88 * K, 124 * K, (u) => 1.6 * Math.sin(u * Math.PI)); line(148 * K, 178 * K, (u) => -1.45 * Math.sin(u * Math.PI)); line(200 * K, 232 * K, (u) => 1.5 * Math.sin(u * Math.PI)); line(C.L - 44, C.L - 8, () => 0, 3);
     for (const r of C.ramps) for (let i = 0; i < 4; i++) put('cave', r.s + r.up + i * 2, 0, r.h + 1.5 - Math.abs(i - 1.5) * 0.25);
     return c;
   }
+  // 5 letras no planeta + 7 na caverna; ficam pegas de uma volta para a outra
+  layLetters() {
+    const P = this.pt.letterSpots(5).map((o) => ({ ...o, w: 'planet' })), C = this.ct.letterSpots(WORD.length - P.length).map((o) => ({ ...o, w: 'cave' }));
+    return [...P, ...C].map((o, i) => ({ ...o, ch: WORD[i], i, got: false }));
+  }
   reset() {
     Object.assign(this, { mode: 'planet', s: 14, l: 0, vs: 0, vl: 0, vh: 0, air: false, airT: 0, flip: 0, spin: 0, flipV: 0, spinV: 0, crash: 0, safe: 0, lap: 1, time: 0, score: 0, coinsGot: 0, foods: 0, tricks: 0, falls: 0, turbo: 0.5, turboOn: false, wallT: 0, loopRef: 0, pitch: 0, big: false, over: false, dist: 0, combo: 0, maxAir: 0 });
-    this.y = this.H(this.s, 0); this.refill(); this.ev.length = 0;
+    this.y = this.H(this.s, 0); this.refill(); this.ev.length = 0; this.word = 0; this.mud = false; for (const c of this.letters) c.got = false;
   }
   refill() { for (const c of this.coins) c.got = false; }
   emit(type, o = {}) { this.ev.push({ type, ...o }); }
@@ -45,8 +51,10 @@ export class Sim {
     // velocidade
     this.turboOn = !!i.turbo && this.turbo > 0.01 && !this.over; if (this.turboOn) this.turbo = Math.max(0, this.turbo - dt * 0.34);
     const top = (cave ? 17.5 : 12.5) * (this.turboOn ? 1.32 : 1) * (this.over ? 0.8 : 1);
+    this.mud = !cave && !this.air && !this.crash && P.inMud(this.s, this.l);
+    if (this.mud && this.vs > 6) this.vs -= (this.vs - 6) * 2.6 * dt; // poça de lama: a roda afunda
     if (!this.air) {
-      const off = !cave && Math.abs(this.l) > 3.5, goal = off ? Math.min(top, 7.5) : top;
+      const off = !cave && Math.abs(this.l) > 3.5, goal = this.mud ? Math.min(top, 6) : off ? Math.min(top, 7.5) : top;
       if (i.brake) this.vs = Math.max(0, this.vs - 16 * dt);
       else if (i.gas) this.vs += (goal - this.vs) * (this.vs > goal ? 1.3 : this.turboOn ? 2.2 : 1) * dt * 1.1;
       else this.vs = Math.max(0, this.vs - 2.2 * dt);
@@ -140,9 +148,20 @@ export class Sim {
       c.got = true; if (c.food) { this.foods++; this.points(300); this.turbo = 1; this.emit('food', { c }); continue; }
       this.coinsGot++; this.points(50); this.turbo = Math.min(1, this.turbo + 0.035); this.emit('coin', { c });
     }
+    for (const c of this.letters) {
+      if (c.got || c.w !== this.mode || Math.abs(c.s - this.s) > 1.3 || Math.abs(this.side(c.l)) > 1.45) continue;
+      const base = cave ? -this.ct.rad(c.s) : this.pt.baseH(c.s); if (Math.abs(this.y - base + 0.9 - c.h) > 1.9) continue;
+      c.got = true; this.word++; this.points(250); this.turbo = Math.min(1, this.turbo + 0.15); this.emit('letter', { c });
+      if (this.word === WORD.length) { this.points(5000); this.turbo = 1; this.emit('word'); }
+    }
     if (this.safe > 0 || this.over) return;
-    if (cave) { for (const z of this.hazards || []) if (Math.abs(z.s - this.s) < z.r * 0.8 + 0.25 && Math.abs(this.side(z.th)) < z.r + 0.2 && h < z.r * 0.9) return this.fall('PEDRA!'); }
-    else for (const z of this.pt.logs) if (Math.abs(z.s - this.s) < 0.35 && Math.abs(this.l - z.x) < z.w + 0.15 && h < 0.3) return this.fall('TRONCO!');
+    if (cave) {
+      for (const z of this.hazards || []) if (Math.abs(z.s - this.s) < z.r * 0.8 + 0.25 && Math.abs(this.side(z.th)) < z.r + 0.2 && h < z.r * 0.9) return this.fall('PEDRA!');
+      for (const z of this.ct.bars) if (Math.abs(z.s - this.s) < 0.35 && Math.abs(wrapPi(this.l)) < z.w && h < 0.55) return this.fall('CANCELA!');
+    } else {
+      for (const z of this.pt.logs) if (Math.abs(z.s - this.s) < 0.35 && Math.abs(this.l - z.x) < z.w + 0.15 && h < 0.3) return this.fall('TRONCO!');
+      for (const z of this.pt.tires) if (Math.abs(z.s - this.s) < z.r + 0.1 && Math.abs(this.l - z.x) < z.r + 0.3 && h < 0.5) return this.fall('PNEUS!');
+    }
   }
   // wallride e volta completa no tubo
   wall(dt) {
@@ -154,11 +173,11 @@ export class Sim {
   // piloto automático: demonstração do menu
   auto() {
     const cave = this.mode === 'cave', o = { x: 0, gas: 1, flip: 0, spin: 0, jump: false, turbo: false };
-    let goal = 0, best = 99; for (const c of this.coins) { const d = c.s - this.s; if (!c.got && c.w === this.mode && d > 1 && d < 11 && d < best) { best = d; goal = c.l; } }
+    let goal = 0, best = 99; const alvo = (lista, max) => { for (const c of lista) { const d = c.s - this.s; if (!c.got && c.w === this.mode && d > 0.5 && d < max && d < best) { best = d; goal = c.l; } } }; alvo(this.letters, 16); if (best === 99) alvo(this.coins, 11); // letra à vista tem prioridade
     if (cave && this.s > this.ct.L - 60) goal = 0;
     const r = cave ? this.ct.rad(this.s) : 1;
     const fd = !cave && !this.air && this.coins.find((c) => c.food && !c.got); if (fd && fd.s - this.s > 0 && fd.s - this.s < this.vs * 0.32) o.jump = true;
-    const near = (cave ? (this.hazards || []).map((z) => ({ s: z.s, l: z.th, w: z.r })) : this.pt.logs.map((z) => ({ s: z.s, l: z.x, w: z.w }))).find((z) => { const d = z.s - this.s; return d > 0 && d < this.vs * 0.22 && Math.abs(this.side(z.l)) < z.w + 0.6; });
+    const near = (cave ? [...(this.hazards || []).map((z) => ({ s: z.s, l: z.th, w: z.r })), ...this.ct.bars.map((z) => ({ s: z.s, l: 0, w: z.w * r }))] : [...this.pt.logs.map((z) => ({ s: z.s, l: z.x, w: z.w })), ...this.pt.tires.map((z) => ({ s: z.s, l: z.x, w: z.r }))]).find((z) => { const d = z.s - this.s; return d > 0 && d < this.vs * 0.22 && Math.abs(this.side(z.l)) < z.w + 0.6; });
     if (near && !this.air) o.jump = true;
     const e = -this.side(goal); o.x = clamp(cave ? e * 1.1 - this.vl * 0.12 + Math.sin(this.l) * 0.42 + this.ct.kappa(this.s) * this.vs * this.vs * 0.0135 : e * 0.8, -1, 1);
     if (this.air) { const left = (this.vh + Math.sqrt(Math.max(0, this.vh ** 2 + 2 * (cave ? G_CAVE : G_PLANET) * Math.max(0, this.h)))) / (cave ? G_CAVE : G_PLANET); if (this.airT > 0.06 && left > 0.8 || (this.flip > 0.1 && mod(this.flip, TAU) > 0.1 && mod(this.flip, TAU) < 5.6)) o.flip = 1; }

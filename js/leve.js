@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CEL } from './util.js';
 import { U } from './materials.js';
+import { R } from './track.js';
 
 const V = THREE.Vector3, _c = new V(), _d = new V(), _f = new V(), _m = new THREE.Matrix4(), _s = new THREE.Sphere();
 
@@ -81,11 +82,11 @@ export class Corte {
     _d.copy(c).sub(this.p); if (_d.dot(_f) < -r - 4) return false;
     if (!this.planeta) return _d.lengthSq() < (this.longe + r) ** 2;
     const h = Math.max(c.length(), 1), a = Math.acos(Math.min(1, Math.max(-1, c.dot(this.p) / (h * this.alt)))); // some atrás do horizonte
-    return a < this.hor + Math.acos(Math.min(1, 16 / (h + r))) + Math.asin(Math.min(1, r / h)) + 0.12;
+    return a < this.hor + Math.acos(Math.min(1, (R - 1) / (h + r))) + Math.asin(Math.min(1, r / h)) + 0.12;
   }
   // já = refaz agora; senão uma vez a cada 6 quadros
   passo(camera, ja = false, longe = 62) {
-    if (!ja && this.q++ % 6) return; this.p = camera.position; this.longe = longe; this.alt = this.p.length(); this.hor = Math.acos(Math.min(1, 16 / this.alt)); camera.getWorldDirection(_f);
+    if (!ja && this.q++ % 6) return; this.p = camera.position; this.longe = longe; this.alt = this.p.length(); this.hor = Math.acos(Math.min(1, (R - 1) / this.alt)); camera.getWorldDirection(_f);
     for (const o of this.malhas) { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); _s.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); o.layers.mask = this.ve(_s.center, _s.radius) ? 1 : 0; }
     for (const k of this.grupos) {
       const { o, N, e, m, c, lista } = k; let n = 0, mudou = false;
